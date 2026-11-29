@@ -596,6 +596,20 @@ export function FeaturedProjectsSection({ stepBadge }: FeaturedProjectsSectionPr
   const isFa = currentLang === 'FA';
 
   const [selectedDept, setSelectedDept] = useState<string>('all');
+  const [managedProjects, setManagedProjects] = useState<ProjectItem[] | null>(null);
+  useEffect(() => {
+    fetch('/api/projects').then((response) => response.ok ? response.json() : Promise.reject())
+      .then((items: any[]) => {
+        if (Array.isArray(items) && items.length > 0) setManagedProjects(items.map((p) => ({
+          id: p.id, department: p.department, titleEn: p.titleEn, titleFa: p.titleFa,
+          categoryEn: p.categoryEn, categoryFa: p.categoryFa, descEn: p.descriptionEn, descFa: p.descriptionFa,
+          image: p.imageUrl, accentColor: p.accentColor, link: p.projectUrl || '#project',
+          year: p.year || undefined, client: p.client || undefined, techStack: p.techStack || [],
+          metrics: (p.metrics || []).map((m: any) => ({ labelEn: m.labelEn, labelFa: m.labelFa, value: m.value })),
+        })));
+      }).catch(() => { /* Keep existing cards while the API is unavailable. */ });
+  }, []);
+  const visibleProjects = managedProjects?.length ? managedProjects : ALL_ARCHIVE_PROJECTS;
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLElement>(null);
 
@@ -703,21 +717,20 @@ export function FeaturedProjectsSection({ stepBadge }: FeaturedProjectsSectionPr
     };
   }, [stopMomentum]);
 
-  // Compute tabs with dynamic real counts
+  // Compute tabs from projects published through the admin panel.
   const filterTabsWithCounts = useMemo(() => {
     return PROJECT_DEPARTMENTS.map((dept) => ({
       ...dept,
       count: dept.id === 'all'
-        ? ALL_ARCHIVE_PROJECTS.length
-        : ALL_ARCHIVE_PROJECTS.filter((p) => p.department === dept.id).length,
+        ? visibleProjects.length
+        : visibleProjects.filter((p) => p.department === dept.id).length,
     }));
-  }, []);
+  }, [visibleProjects]);
 
-  // Filtered project list based on current active department
   const filteredProjects = useMemo(() => {
-    if (selectedDept === 'all') return ALL_ARCHIVE_PROJECTS;
-    return ALL_ARCHIVE_PROJECTS.filter((p) => p.department === selectedDept);
-  }, [selectedDept]);
+    if (selectedDept === 'all') return visibleProjects;
+    return visibleProjects.filter((p) => p.department === selectedDept);
+  }, [selectedDept, visibleProjects]);
 
   // Ensure currentIndex stays within bounds when filtering, otherwise reset to closed
   useEffect(() => {

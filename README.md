@@ -130,3 +130,12 @@ To connect from a local database client during development:
 - Password: value of `POSTGRES_PASSWORD` in `.env`
 
 Do not commit `.env` or production credentials.
+
+
+## Project admin panel
+
+The first content module is the project portfolio. Open `http://localhost:3000/admin` in development and enter the admin key from the root `.env` file. For the default local Compose setup, it is `local-dev-admin-key`.
+
+Project records include bilingual title, category and description, image URL, project link, client, year, accent color, technology tags, metrics, publication state and display order. Published records are served by `GET /api/projects`; create, update, list and delete are protected by the `X-Admin-Key` header.
+
+On first API startup, EF Core applies the database migrations automatically. The production Compose file requires `ADMIN_API_KEY` and `POSTGRES_PASSWORD` to be set in `.env`. Change both values before deploying.
