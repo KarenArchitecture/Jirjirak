@@ -32,7 +32,7 @@ public sealed class ProjectService(IUnitOfWork uow) : IProjectService
         Req(r.Department,"دسته‌بندی"); Req(r.TitleFa,"عنوان فارسی"); Req(r.TitleEn,"عنوان انگلیسی");
         Req(r.CategoryFa,"دسته‌بندی فارسی"); Req(r.CategoryEn,"دسته‌بندی انگلیسی");
         Req(r.DescriptionFa,"توضیح فارسی"); Req(r.DescriptionEn,"توضیح انگلیسی"); Req(r.ImageUrl,"آدرس تصویر");
-        if(!Regex.IsMatch(r.AccentColor,"^#[0-9a-fA-F]{6}$")) throw new ValidationException("رنگ باید با قالب #RRGGBB باشد.");
+        if(string.IsNullOrWhiteSpace(r.AccentColor)||!Regex.IsMatch(r.AccentColor,"^#[0-9a-fA-F]{6}$")) throw new ValidationException("رنگ باید با قالب #RRGGBB باشد.");
         if(r.Year?.Length>4) throw new ValidationException("سال باید حداکثر چهار رقم باشد.");
         return new(slug,r.Department.Trim(),r.TitleEn.Trim(),r.TitleFa.Trim(),r.CategoryEn.Trim(),r.CategoryFa.Trim(),
             r.DescriptionEn.Trim(),r.DescriptionFa.Trim(),r.ImageUrl.Trim(),r.AccentColor.ToLowerInvariant(),

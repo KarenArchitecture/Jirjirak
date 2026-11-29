@@ -1,7 +1,9 @@
+using System.Text.Json;
 using Jirjirak.Domain.Entities;
 using Jirjirak.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 #nullable disable
 namespace Jirjirak.Infrastructure.Persistence.Migrations;
 [DbContext(typeof(AppDbContext))]
@@ -56,8 +58,8 @@ public sealed class InitialProjectContent:Migration
             e.Property<string>("ProjectUrl").HasColumnName("project_url");
             e.Property<string>("Year").HasColumnName("year").HasMaxLength(4);
             e.Property<string>("Client").HasColumnName("client").HasMaxLength(160);
-            e.Property<List<string>>("TechStack").HasColumnName("tech_stack").HasColumnType("jsonb");
-            e.Property<List<ProjectMetric>>("Metrics").HasColumnName("metrics").HasColumnType("jsonb");
+            e.Property<List<string>>("TechStack").HasColumnName("tech_stack").HasColumnType("jsonb").HasConversion(new ValueConverter<List<string>,string>(v=>JsonSerializer.Serialize(v,JsonSerializerOptions.Default),v=>JsonSerializer.Deserialize<List<string>>(v,JsonSerializerOptions.Default)??new List<string>()));
+            e.Property<List<ProjectMetric>>("Metrics").HasColumnName("metrics").HasColumnType("jsonb").HasConversion(new ValueConverter<List<ProjectMetric>,string>(v=>JsonSerializer.Serialize(v,JsonSerializerOptions.Default),v=>JsonSerializer.Deserialize<List<ProjectMetric>>(v,JsonSerializerOptions.Default)??new List<ProjectMetric>()));
             e.Property<bool>("IsPublished").HasColumnName("is_published");
             e.Property<int>("DisplayOrder").HasColumnName("display_order");
             e.Property<DateTime>("CreatedAt").HasColumnName("created_at").HasColumnType("timestamp with time zone");
