@@ -41,7 +41,7 @@ public sealed class InitialProjectContent:Migration
     protected override void BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder b)
     {
         b.HasAnnotation("ProductVersion","10.0.15").HasAnnotation("Relational:MaxIdentifierLength",63);
-        Npgsql.EntityFrameworkCore.PostgreSQL.NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(b);
+        Microsoft.EntityFrameworkCore.NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(b);
         b.Entity<Project>(e=>
         {
             e.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnName("id").HasColumnType("uuid");

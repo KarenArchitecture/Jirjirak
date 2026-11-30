@@ -10,7 +10,7 @@ public sealed class AppDbContextModelSnapshot:ModelSnapshot
     protected override void BuildModel(ModelBuilder b)
     {
         b.HasAnnotation("ProductVersion","10.0.15").HasAnnotation("Relational:MaxIdentifierLength",63);
-        Npgsql.EntityFrameworkCore.PostgreSQL.NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(b);
+        Microsoft.EntityFrameworkCore.NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(b);
         b.Entity<Project>(e=>
         {
             e.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnName("id").HasColumnType("uuid");
