@@ -30,7 +30,7 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         b.Property(x=>x.CreatedAt).HasColumnName("created_at").HasColumnType("timestamp with time zone");
         b.Property(x=>x.UpdatedAt).HasColumnName("updated_at").HasColumnType("timestamp with time zone");
         var tc=new ValueConverter<List<string>,string>(v=>JsonSerializer.Serialize(v,JsonSerializerOptions.Default),v=>JsonSerializer.Deserialize<List<string>>(v,JsonSerializerOptions.Default)??new List<string>());
-        var tv=new ValueComparer<List<string>>((a,b)=>a.SequenceEqual(b),v=>v.Aggregate(0,(h,x)=>HashCode.Combine(h,x.GetHashCode())),v=>v.ToList());
+        var tv=new ValueComparer<List<string>>((a,b)=>a!=null&&b!=null&&a.SequenceEqual(b),v=>v.Aggregate(0,(h,x)=>HashCode.Combine(h,x.GetHashCode())),v=>v.ToList());
         b.Property(x=>x.TechStack).HasColumnName("tech_stack").HasColumnType("jsonb").HasConversion(tc).Metadata.SetValueComparer(tv);
         var mc=new ValueConverter<List<ProjectMetric>,string>(v=>JsonSerializer.Serialize(v,JsonSerializerOptions.Default),v=>JsonSerializer.Deserialize<List<ProjectMetric>>(v,JsonSerializerOptions.Default)??new List<ProjectMetric>());
         var mv=new ValueComparer<List<ProjectMetric>>((a,b)=>a.SequenceEqual(b),v=>v.Aggregate(0,(h,x)=>HashCode.Combine(h,x.GetHashCode())),v=>v.ToList());

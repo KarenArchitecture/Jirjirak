@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Jirjirak.Domain.Entities;
 using Jirjirak.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;

@@ -1,5 +1,6 @@
 using Jirjirak.Application.Projects;
 using Jirjirak.Infrastructure.Persistence;
+using Jirjirak.Infrastructure.Persistence.Repositories;
 
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
