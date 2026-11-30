@@ -121,6 +121,15 @@ The initial `AppDbContext` is intentionally empty. No business entities, tables,
 
 PostgreSQL 17 runs as an official Docker image. Its data is stored in the named `postgres_data` volume and survives normal `docker compose down`.
 
+The API uses EF Core `EnsureCreatedAsync()` to create the schema when the database is empty. This is a simple development bootstrap; it does not apply incremental schema changes. Since this project intentionally has no migration files, when the model changes during development, recreate the local database volume if needed:
+
+```powershell
+docker compose down -v
+docker compose up --build -d
+```
+
+This removes local database data.
+
 To connect from a local database client during development:
 
 - Host: `localhost`
@@ -131,11 +140,10 @@ To connect from a local database client during development:
 
 Do not commit `.env` or production credentials.
 
-
 ## Project admin panel
 
 The first content module is the project portfolio. Open `http://localhost:3000/admin` in development and enter the admin key from the root `.env` file. For the default local Compose setup, it is `local-dev-admin-key`.
 
 Project records include bilingual title, category and description, image URL, project link, client, year, accent color, technology tags, metrics, publication state and display order. Published records are served by `GET /api/projects`; create, update, list and delete are protected by the `X-Admin-Key` header.
 
-On first API startup, EF Core applies the database migrations automatically. The production Compose file requires `ADMIN_API_KEY` and `POSTGRES_PASSWORD` to be set in `.env`. Change both values before deploying.
+The production Compose file requires `ADMIN_API_KEY` and `POSTGRES_PASSWORD` to be set in `.env`. Change both values before deploying.

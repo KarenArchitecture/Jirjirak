@@ -22,6 +22,10 @@ npm-debug.log*
 *.suo
 *.cache
 
+# EF Core migrations (intentionally not tracked in this project)
+**/Migrations/
+**/*Migration*.cs
+
 # IDE / OS
 .idea/
 .DS_Store
