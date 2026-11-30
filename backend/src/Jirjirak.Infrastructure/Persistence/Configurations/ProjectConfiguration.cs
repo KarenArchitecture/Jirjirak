@@ -11,7 +11,7 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     public void Configure(EntityTypeBuilder<Project> b)
     {
         b.ToTable("projects"); b.HasKey(x=>x.Id);
-        b.Property(x=>x.Id).HasColumnName("id");
+        b.Property(x=>x.Id).HasColumnName("id").ValueGeneratedOnAdd();
         b.Property(x=>x.Slug).HasColumnName("slug").HasMaxLength(120).IsRequired();
         b.Property(x=>x.Department).HasColumnName("department").HasMaxLength(64).IsRequired();
         b.Property(x=>x.TitleEn).HasColumnName("title_en").HasMaxLength(160).IsRequired();
@@ -33,7 +33,7 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         var tv=new ValueComparer<List<string>>((a,b)=>a!=null&&b!=null&&a.SequenceEqual(b),v=>v.Aggregate(0,(h,x)=>HashCode.Combine(h,x.GetHashCode())),v=>v.ToList());
         b.Property(x=>x.TechStack).HasColumnName("tech_stack").HasColumnType("jsonb").HasConversion(tc).Metadata.SetValueComparer(tv);
         var mc=new ValueConverter<List<ProjectMetric>,string>(v=>JsonSerializer.Serialize(v,JsonSerializerOptions.Default),v=>JsonSerializer.Deserialize<List<ProjectMetric>>(v,JsonSerializerOptions.Default)??new List<ProjectMetric>());
-        var mv=new ValueComparer<List<ProjectMetric>>((a,b)=>a.SequenceEqual(b),v=>v.Aggregate(0,(h,x)=>HashCode.Combine(h,x.GetHashCode())),v=>v.ToList());
+        var mv=new ValueComparer<List<ProjectMetric>>((a,b)=>a!=null&&b!=null&&a.SequenceEqual(b),v=>v.Aggregate(0,(h,x)=>HashCode.Combine(h,x.GetHashCode())),v=>v.ToList());
         b.Property(x=>x.Metrics).HasColumnName("metrics").HasColumnType("jsonb").HasConversion(mc).Metadata.SetValueComparer(mv);
         b.HasIndex(x=>x.Slug).IsUnique().HasDatabaseName("IX_projects_slug");
         b.HasIndex(x=>new{x.IsPublished,x.DisplayOrder}).HasDatabaseName("IX_projects_is_published_display_order");

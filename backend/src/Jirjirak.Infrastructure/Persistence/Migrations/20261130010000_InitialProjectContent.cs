@@ -1,10 +1,8 @@
-using System.Text.Json;
 using Jirjirak.Domain.Entities;
 using Jirjirak.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 #nullable disable
 namespace Jirjirak.Infrastructure.Persistence.Migrations;
 [DbContext(typeof(AppDbContext))]
@@ -43,9 +41,10 @@ public sealed class InitialProjectContent:Migration
     protected override void BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder b)
     {
         b.HasAnnotation("ProductVersion","10.0.15").HasAnnotation("Relational:MaxIdentifierLength",63);
+        Npgsql.EntityFrameworkCore.PostgreSQL.NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(b);
         b.Entity<Project>(e=>
         {
-            e.Property<Guid>("Id").HasColumnName("id").HasColumnType("uuid");
+            e.Property<Guid>("Id").ValueGeneratedOnAdd().HasColumnName("id").HasColumnType("uuid");
             e.Property<string>("Slug").HasColumnName("slug").HasMaxLength(120).IsRequired();
             e.Property<string>("Department").HasColumnName("department").HasMaxLength(64).IsRequired();
             e.Property<string>("TitleEn").HasColumnName("title_en").HasMaxLength(160).IsRequired();
@@ -59,8 +58,8 @@ public sealed class InitialProjectContent:Migration
             e.Property<string>("ProjectUrl").HasColumnName("project_url");
             e.Property<string>("Year").HasColumnName("year").HasMaxLength(4);
             e.Property<string>("Client").HasColumnName("client").HasMaxLength(160);
-            e.Property<List<string>>("TechStack").HasColumnName("tech_stack").HasColumnType("jsonb").HasConversion(new ValueConverter<List<string>,string>(v=>JsonSerializer.Serialize(v,JsonSerializerOptions.Default),v=>JsonSerializer.Deserialize<List<string>>(v,JsonSerializerOptions.Default)??new List<string>()));
-            e.Property<List<ProjectMetric>>("Metrics").HasColumnName("metrics").HasColumnType("jsonb").HasConversion(new ValueConverter<List<ProjectMetric>,string>(v=>JsonSerializer.Serialize(v,JsonSerializerOptions.Default),v=>JsonSerializer.Deserialize<List<ProjectMetric>>(v,JsonSerializerOptions.Default)??new List<ProjectMetric>()));
+            e.Property<string>("TechStack").IsRequired().HasColumnName("tech_stack").HasColumnType("jsonb");
+            e.Property<string>("Metrics").IsRequired().HasColumnName("metrics").HasColumnType("jsonb");
             e.Property<bool>("IsPublished").HasColumnName("is_published");
             e.Property<int>("DisplayOrder").HasColumnName("display_order");
             e.Property<DateTime>("CreatedAt").HasColumnName("created_at").HasColumnType("timestamp with time zone");
