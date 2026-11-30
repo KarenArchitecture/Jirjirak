@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BriefcaseBusiness, Check, ExternalLink, FolderKanban, Image, LayoutDashboard, LogOut, Pencil, Plus, Search, ShieldCheck, Trash2, X } from 'lucide-react';
+import { BriefcaseBusiness, Check, ExternalLink, FolderKanban, Image, LayoutDashboard, Pencil, Plus, Search, Trash2, X } from 'lucide-react';
 
 type Metric={labelEn:string;labelFa:string;value:string};
 type Project={id:string;slug:string;department:string;titleEn:string;titleFa:string;categoryEn:string;categoryFa:string;descriptionEn:string;descriptionFa:string;imageUrl:string;accentColor:string;projectUrl:string|null;year:string|null;client:string|null;techStack:string[];metrics:Metric[];isPublished:boolean;displayOrder:number;createdAt:string;updatedAt:string};
@@ -10,30 +10,27 @@ const categories=[['web-dev','وب و توسعه'],['branding','برندینگ �
 const fieldClass='mt-2 w-full rounded-xl border border-white/10 bg-[#1c1c1c] px-3 py-3 text-[#e9e9e9] outline-none focus:border-[#fff083]';
 
 export default function AdminPanel(){
- const [key,setKey]=useState(()=>sessionStorage.getItem('jirjirak-admin-key')||'local-dev-admin-key');
- const [ok,setOk]=useState(false),[projects,setProjects]=useState<Project[]>([]),[busy,setBusy]=useState(false);
+ const [projects,setProjects]=useState<Project[]>([]),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all');
  const [editing,setEditing]=useState<Project|null|undefined>(undefined),[draft,setDraft]=useState<Draft>(blank),[saving,setSaving]=useState(false);
  const request=useCallback(async(path:string,init?:RequestInit)=>{
-   const res=await fetch(path,{...init,headers:{'Content-Type':'application/json','X-Admin-Key':key,...init?.headers}});
-   if(res.status===401)throw new Error('کلید مدیر معتبر نیست.');
+   const res=await fetch(path,{...init,headers:{'Content-Type':'application/json',...init?.headers}});
    if(!res.ok){const data=await res.json().catch(()=>({}));throw new Error(data.error||'درخواست ناموفق بود. API را بررسی کنید.');}
    return res.status===204?null:res.json();
- },[key]);
+ },[]);
  const load=useCallback(async()=>{
    setBusy(true);setError('');
-   try{const data=await request('/api/admin/projects');setProjects(data);setOk(true);sessionStorage.setItem('jirjirak-admin-key',key);}
-   catch(e){setOk(false);setError(e instanceof Error?e.message:'اتصال API برقرار نشد.');}
+   try{const data=await request('/api/admin/projects');setProjects(data);}
+   catch(e){setError(e instanceof Error?e.message:'اتصال API برقرار نشد.');}
    finally{setBusy(false);}
- },[key,request]);
- useEffect(()=>{if(sessionStorage.getItem('jirjirak-admin-key'))void load();},[]);
+ },[request]);
+ useEffect(()=>{void load();},[load]);
  const visible=useMemo(()=>projects.filter(p=>{
    const q=query.trim().toLocaleLowerCase();
    const match=!q||[p.titleFa,p.titleEn,p.client,p.slug].some(x=>x?.toLocaleLowerCase().includes(q));
    return match&&(filter==='all'||(filter==='published'?p.isPublished:!p.isPublished));
  }),[projects,query,filter]);
  const edit=(p?:Project)=>{setDraft(p?{...p,techStack:[...p.techStack],metrics:[...p.metrics]}:{...blank});setEditing(p??null);};
- const logout=()=>{sessionStorage.removeItem('jirjirak-admin-key');setOk(false);setProjects([]);setError('');};
  async function save(e:FormEvent){
    e.preventDefault();setSaving(true);setError('');
    try{
@@ -47,13 +44,8 @@ export default function AdminPanel(){
    catch(ex){setError(ex instanceof Error?ex.message:'حذف ناموفق بود.');}
  }
  const set=<K extends keyof Draft>(name:K,value:Draft[K])=>setDraft(d=>({...d,[name]:value}));
- if(!ok)return <main dir="rtl" className="min-h-screen bg-[#222] px-5 py-12 text-[#e9e9e9]"><div className="mx-auto max-w-md rounded-3xl border border-white/10 bg-[#2c2c2c] p-8 shadow-2xl">
-   <Link to="/" className="mb-8 inline-flex items-center gap-2 text-sm text-[#fff083]"><ArrowLeft size={16}/>بازگشت به سایت</Link><div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#fff083]/10 text-[#fff083]"><ShieldCheck/></div>
-   <p className="text-xs tracking-[.22em] text-[#b3a85c]">JIRJIRAK STUDIO</p><h1 className="mt-2 text-2xl font-bold">ورود به پنل مدیریت</h1><p className="mb-6 mt-2 text-sm text-neutral-400">کلید مدیر را از تنظیمات پروژه وارد کنید.</p>
-   <form onSubmit={e=>{e.preventDefault();void load();}}><label className="text-sm">کلید مدیر<input type="password" autoFocus value={key} onChange={e=>setKey(e.target.value)} className={fieldClass}/></label>{error&&<p className="mt-3 text-sm text-red-300">{error}</p>}<button disabled={busy||!key} className="mt-5 w-full rounded-xl bg-[#fff083] px-4 py-3 font-bold text-[#222] disabled:opacity-50">{busy?'در حال اتصال…':'ورود امن'}</button></form>
- </div></main>;
  return <div dir="rtl" className="min-h-screen bg-[#222] text-[#e9e9e9]">
-   <aside className="fixed inset-y-0 right-0 hidden w-64 border-l border-white/10 bg-[#1b1b1b] p-5 lg:block"><Link to="/" className="mb-12 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff083] text-[#222]"><BriefcaseBusiness size={20}/></span><span><b className="block">JIRJIRAK</b><small className="text-neutral-500">پنل مدیریت استودیو</small></span></Link><p className="mb-3 px-3 text-xs text-neutral-500">مدیریت محتوا</p><div className="flex items-center gap-3 rounded-xl border border-[#fff083]/20 bg-[#fff083]/10 px-3 py-3 text-[#fff083]"><FolderKanban size={18}/>پروژه‌ها</div><button onClick={logout} className="mt-8 flex w-full items-center gap-3 border-t border-white/10 px-3 pt-5 text-neutral-400 hover:text-white"><LogOut size={17}/>خروج از پنل</button></aside>
+   <aside className="fixed inset-y-0 right-0 hidden w-64 border-l border-white/10 bg-[#1b1b1b] p-5 lg:block"><Link to="/" className="mb-12 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#fff083] text-[#222]"><BriefcaseBusiness size={20}/></span><span><b className="block">JIRJIRAK</b><small className="text-neutral-500">پنل مدیریت استودیو</small></span></Link><p className="mb-3 px-3 text-xs text-neutral-500">مدیریت محتوا</p><div className="flex items-center gap-3 rounded-xl border border-[#fff083]/20 bg-[#fff083]/10 px-3 py-3 text-[#fff083]"><FolderKanban size={18}/>پروژه‌ها</div></aside>
    <main className="lg:mr-64"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#222]/90 px-5 py-4 backdrop-blur-xl sm:px-8"><div><small className="text-[#b3a85c]">مدیریت وب‌سایت</small><h1 className="font-bold">پروژه‌ها</h1></div><Link to="/" className="rounded-lg border border-white/10 p-2 hover:border-[#fff083] hover:text-[#fff083]" title="مشاهده سایت"><ExternalLink size={18}/></Link></header>
    <section className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
      {error&&<div className="flex items-center justify-between rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-200">{error}<button onClick={()=>setError('')}><X size={16}/></button></div>}

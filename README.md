@@ -142,8 +142,6 @@ Do not commit `.env` or production credentials.
 
 ## Project admin panel
 
-The first content module is the project portfolio. Open `http://localhost:3000/admin` in development and enter the admin key from the root `.env` file. For the default local Compose setup, it is `local-dev-admin-key`.
+The first content module is the project portfolio. Open `http://localhost:3000/admin` in development; it opens directly without a login screen. The temporary Development API allows project management without authentication. This is not production authentication.
 
-Project records include bilingual title, category and description, image URL, project link, client, year, accent color, technology tags, metrics, publication state and display order. Published records are served by `GET /api/projects`; create, update, list and delete are protected by the `X-Admin-Key` header.
-
-The production Compose file requires `ADMIN_API_KEY` and `POSTGRES_PASSWORD` to be set in `.env`. Change both values before deploying.
+Project records include bilingual title, category and description, image URL, project link, client, year, accent color, technology tags, metrics, publication state and display order. Published records are served by `GET /api/projects`. In Development, admin endpoints are temporarily open; outside Development, they still require `X-Admin-Key` configured through `ADMIN_API_KEY`. A proper login and authorization system must be added before exposing the admin panel in production. The production Compose file also requires `POSTGRES_PASSWORD`.
