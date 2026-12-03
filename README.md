@@ -144,4 +144,10 @@ Do not commit `.env` or production credentials.
 
 The first content module is the project portfolio. Open `http://localhost:3000/admin` in development; it opens directly without a login screen. The temporary Development API allows project management without authentication. This is not production authentication.
 
-Project records include bilingual title, category and description, image URL, project link, client, year, accent color, technology tags, metrics, publication state and display order. Published records are served by `GET /api/projects`. In Development, admin endpoints are temporarily open; outside Development, they still require `X-Admin-Key` configured through `ADMIN_API_KEY`. A proper login and authorization system must be added before exposing the admin panel in production. The production Compose file also requires `POSTGRES_PASSWORD`.
+Project records include bilingual title, category and description, image URL, project link, client, year, accent color, technology tags, metrics, publication state and display order. Published records are served by `GET /api/projects`. In Development, admin endpoints are temporarily open; outside Development, they still require `X-Admin-Key` configured through `ADMIN_API_KEY`. A proper login and authorization system must be added before exposing the admin panel in production.
+
+Project images can be uploaded as JPG, PNG or WebP files up to 10 MB. Development uploads are saved under the ignored local API `wwwroot/uploads` folder. Production uploads are stored in the named `uploads_data` Docker volume and exposed through `/uploads/`.
+
+The project identifier is a URL slug (for example, `menro`), not a domain name; do not append `.ir`. It must be unique and contain lowercase English letters, numbers and hyphens. A public project-detail route is not part of the current implementation yet.
+
+The production Compose file requires `POSTGRES_PASSWORD` and `ADMIN_API_KEY` in `.env`.

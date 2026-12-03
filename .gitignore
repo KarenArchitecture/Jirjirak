@@ -35,3 +35,6 @@ Thumbs.db
 # Local database / backups
 *.dump
 *.bak
+
+# Uploaded project images (persisted locally or in the Docker volume)
+backend/src/Jirjirak.Api/wwwroot/uploads/

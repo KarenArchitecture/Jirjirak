@@ -28,7 +28,7 @@ public sealed class ProjectService(IUnitOfWork uow) : IProjectService
     private static ProjectValues Validate(ProjectUpsertRequest r)
     {
         var slug=r.Slug.Trim().ToLowerInvariant();
-        if(!Regex.IsMatch(slug,"^[a-z0-9]+(?:-[a-z0-9]+)*$")) throw new ValidationException("شناسه فقط شامل حروف انگلیسی کوچک، عدد و خط تیره باشد.");
+        if(!Regex.IsMatch(slug,"^[a-z0-9]+(?:-[a-z0-9]+)*$")) throw new ValidationException("شناسه URL فقط شامل حروف انگلیسی کوچک، عدد و خط تیره باشد؛ نام دامنه مثل .ir وارد نکنید.");
         Req(r.Department,"دسته‌بندی"); Req(r.TitleFa,"عنوان فارسی"); Req(r.TitleEn,"عنوان انگلیسی");
         Req(r.CategoryFa,"دسته‌بندی فارسی"); Req(r.CategoryEn,"دسته‌بندی انگلیسی");
         Req(r.DescriptionFa,"توضیح فارسی"); Req(r.DescriptionEn,"توضیح انگلیسی"); Req(r.ImageUrl,"آدرس تصویر");

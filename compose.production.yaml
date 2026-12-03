@@ -25,6 +25,7 @@ services:
       ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-jirjirak};Username=${POSTGRES_USER:-jirjirak};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in root .env}
       Admin__ApiKey: ${ADMIN_API_KEY:?Set ADMIN_API_KEY in root .env}
     expose: ["8080"]
+    volumes: [uploads_data:/app/wwwroot/uploads]
     depends_on: { db: { condition: service_healthy } }
   frontend:
     build: { context: ./frontend, dockerfile: Dockerfile, target: production }
@@ -34,3 +35,4 @@ services:
     depends_on: [api]
 volumes:
   postgres_data:
+  uploads_data:

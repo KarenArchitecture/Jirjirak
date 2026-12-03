@@ -1,5 +1,7 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useGlobalStore } from '../../../stores/globalStore';
+
+const DEFAULT_STUDIO_IMAGE = '/assets/images/departments/Creative-Studio.webp';
 
 export interface DepartmentItem {
   id: string;
@@ -172,6 +174,9 @@ export function HeroDepartmentShowcase({
 
   const [hoveredDeptId, setHoveredDeptId] = useState<string | null>(null);
   const [lockedDeptId, setLockedDeptId] = useState<string | null>(null);
+  const [displayedImage, setDisplayedImage] = useState(DEFAULT_STUDIO_IMAGE);
+  const [incomingImage, setIncomingImage] = useState<string | null>(null);
+  const [isImageFading, setIsImageFading] = useState(false);
 
   // Active department resolution:
   // If user is actively hovering on an item, show that item.
@@ -180,6 +185,38 @@ export function HeroDepartmentShowcase({
   const activeDeptId = hoveredDeptId ?? lockedDeptId;
   const isDisplayingDept = activeDeptId !== null;
   const activeDept = SHOWCASE_DEPARTMENTS.find((d) => d.id === activeDeptId);
+  const requestedImage = activeDept?.image ?? DEFAULT_STUDIO_IMAGE;
+
+  useEffect(() => {
+    if (requestedImage === displayedImage) return;
+
+    setIncomingImage(null);
+    setIsImageFading(false);
+    let cancelled = false;
+    const nextImage = new Image();
+    nextImage.onload = () => {
+      if (cancelled) return;
+      setIncomingImage(requestedImage);
+      requestAnimationFrame(() => setIsImageFading(true));
+    };
+    nextImage.onerror = () => {
+      if (cancelled || requestedImage === DEFAULT_STUDIO_IMAGE) return;
+      setIncomingImage(DEFAULT_STUDIO_IMAGE);
+      requestAnimationFrame(() => setIsImageFading(true));
+    };
+    nextImage.src = requestedImage;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedImage, displayedImage]);
+
+  const finishImageFade = () => {
+    if (!incomingImage) return;
+    setDisplayedImage(incomingImage);
+    setIncomingImage(null);
+    setIsImageFading(false);
+  };
 
   // Preload all department images in background cache without triggering React re-renders
   useEffect(() => {
@@ -316,46 +353,29 @@ export function HeroDepartmentShowcase({
               )}
             </div>
 
-            {/* ------------------------------------------------------------- */}
-            {/* LAYER 1: DEFAULT ISOMETRIC BUILDING (Day and Night Modes)     */}
-            {/* ------------------------------------------------------------- */}
-            <div
-              className={`absolute inset-0 flex items-center justify-center transition-all duration-500 ease-in-out ${
-                !isDisplayingDept
-                  ? 'opacity-100 scale-100 pointer-events-auto'
-                  : 'opacity-0 scale-[0.98] pointer-events-none'
+            {/* Department images are preloaded and cross-faded over the real studio image. */}
+            <img
+              src={displayedImage}
+              alt={activeDept?.nameEn ?? (isFa ? 'استودیوی جیرجیرک' : 'Jirjirak Studio')}
+              className={`absolute inset-0 z-0 h-full w-full object-contain origin-center select-none transition-opacity duration-700 ease-in-out ${
+                isImageFading ? 'opacity-0' : 'opacity-100'
               }`}
-            >
+              loading="eager"
+              decoding="async"
+            />
+            {incomingImage && (
               <img
-                src={isNight ? "/assets/images/ui/hero-building-night.webp" : "/assets/images/ui/hero-building-day.webp"}
-                alt={isNight ? "Jirjirak Studio (Night)" : "Jirjirak Studio (Day)"}
-                className="w-full h-full object-contain origin-center select-none"
+                src={incomingImage}
+                alt={activeDept?.nameEn ?? (isFa ? 'استودیوی جیرجیرک' : 'Jirjirak Studio')}
+                onTransitionEnd={(event) => {
+                  if (event.propertyName === 'opacity') finishImageFade();
+                }}
+                className={`absolute inset-0 z-0 h-full w-full object-contain origin-center select-none transition-opacity duration-700 ease-in-out ${
+                  isImageFading ? 'opacity-100' : 'opacity-0'
+                }`}
                 loading="eager"
                 decoding="async"
               />
-            </div>
-
-            {/* ------------------------------------------------------------- */}
-            {/* LAYER 2: ACTIVE DEPARTMENT DISPLAY (Only renders active item) */}
-            {/* ------------------------------------------------------------- */}
-            {activeDept && (
-              <div
-                key={activeDept.id}
-                className="absolute inset-0 flex items-center justify-center p-2 sm:p-4 transition-all duration-400 ease-out z-15 pointer-events-auto"
-              >
-                <img
-                  src={activeDept.image}
-                  alt={activeDept.nameEn}
-                  className="w-full h-full object-contain rounded-xl select-none"
-                  style={{
-                    filter: isNight
-                      ? 'drop-shadow(0 10px 24px rgba(0,0,0,0.8))'
-                      : 'drop-shadow(0 10px 20px rgba(0,0,0,0.3))',
-                  }}
-                  loading="eager"
-                  decoding="async"
-                />
-              </div>
             )}
           </div>
         </div>
