@@ -1,35 +1,8 @@
 @import "tailwindcss";
 
-/* 🇬🇧 English Permanent Font: Momo Trust Display */
-@font-face {
-  font-family: 'Momo Trust Display';
-  src: url('/fonts/MomoTrustDisplay.ttf') format('truetype');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-/* 🇮🇷 Persian Permanent Font: Sahel (ساحل) */
-@font-face {
-  font-family: 'Sahel';
-  src: url('/fonts/Sahel-VF.woff2') format('woff2-variations'),
-       url('/fonts/Sahel.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Sahel';
-  src: url('/fonts/Sahel-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
-  --active-fa-font: 'Sahel', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --active-en-font: 'Momo Trust Display', sans-serif;
+  --active-fa-font: Calibri, Arial, sans-serif;
+  --active-en-font: Calibri, Arial, sans-serif;
 }
 
 @theme {
@@ -42,9 +15,9 @@
   --color-brand-light: #e9e9e9;
   --color-brand-gray: #888c8f;
 
-  --font-sans: "Momo Trust Display", sans-serif;
-  --font-momo: "Momo Trust Display", sans-serif;
-  --font-sahel: "Sahel", system-ui, sans-serif;
+  --font-sans: Calibri, Arial, sans-serif;
+  --font-momo: Calibri, Arial, sans-serif;
+  --font-sahel: Calibri, Arial, sans-serif;
 }
 
 @layer base {
