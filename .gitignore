@@ -37,4 +37,4 @@ Thumbs.db
 *.bak
 
 # Uploaded project images (persisted locally or in the Docker volume)
-backend/src/Jirjirak.Api/wwwroot/uploads/
+**/wwwroot/uploads/
