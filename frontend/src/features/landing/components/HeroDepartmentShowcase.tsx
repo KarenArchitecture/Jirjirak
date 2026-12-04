@@ -197,12 +197,15 @@ export function HeroDepartmentShowcase({
     nextImage.onload = () => {
       if (cancelled) return;
       setIncomingImage(requestedImage);
-      requestAnimationFrame(() => setIsImageFading(true));
+      // Let the transparent incoming layer paint once before changing opacity.
+      // Without the second frame, cached images can appear immediately and then
+      // restart the transition on the next state update.
+      requestAnimationFrame(() => requestAnimationFrame(() => setIsImageFading(true)));
     };
     nextImage.onerror = () => {
       if (cancelled || requestedImage === DEFAULT_STUDIO_IMAGE) return;
       setIncomingImage(DEFAULT_STUDIO_IMAGE);
-      requestAnimationFrame(() => setIsImageFading(true));
+      requestAnimationFrame(() => requestAnimationFrame(() => setIsImageFading(true)));
     };
     nextImage.src = requestedImage;
 
@@ -409,7 +412,10 @@ export function HeroDepartmentShowcase({
           </div>
 
           {/* List of 7 Departments */}
-          <div className="relative flex flex-col gap-2 sm:gap-2.5 my-2">
+          <div
+            className="relative flex flex-col gap-2 sm:gap-2.5 my-2"
+            onMouseLeave={() => setHoveredDeptId(null)}
+          >
             {/* Extended vertical circuit trace */}
             <div className="absolute left-[21px] sm:left-[23px] top-0 bottom-6 w-[1px] bg-gradient-to-b from-brand-yellow/30 via-brand-yellow/20 to-transparent pointer-events-none hidden sm:block" />
 
@@ -422,7 +428,6 @@ export function HeroDepartmentShowcase({
                 <div
                   key={dept.id}
                   onMouseEnter={() => setHoveredDeptId(dept.id)}
-                  onMouseLeave={() => setHoveredDeptId(null)}
                   onClick={() => handleDeptClick(dept.id)}
                   className={`group relative flex items-center gap-3 px-2 py-1.5 rounded-xl cursor-pointer transition-all duration-300 ${
                     isLocked
