@@ -1,6 +1,5 @@
 @import "tailwindcss";
 
-/* 🇬🇧 English Permanent Font: Momo Trust Display */
 @font-face {
   font-family: 'Momo Trust Display';
   src: url('/fonts/MomoTrustDisplay.ttf') format('truetype');
@@ -9,26 +8,8 @@
   font-display: swap;
 }
 
-/* 🇮🇷 Persian Permanent Font: Sahel (ساحل) */
-@font-face {
-  font-family: 'Sahel';
-  src: url('/fonts/Sahel-VF.woff2') format('woff2-variations'),
-       url('/fonts/Sahel.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Sahel';
-  src: url('/fonts/Sahel-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
 :root {
-  --active-fa-font: 'Sahel', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --active-fa-font: Calibri, Arial, sans-serif;
   --active-en-font: 'Momo Trust Display', sans-serif;
 }
 
@@ -44,7 +25,7 @@
 
   --font-sans: "Momo Trust Display", sans-serif;
   --font-momo: "Momo Trust Display", sans-serif;
-  --font-sahel: "Sahel", system-ui, sans-serif;
+  --font-sahel: Calibri, Arial, sans-serif;
 }
 
 @layer base {
@@ -209,6 +190,56 @@ textarea::-webkit-scrollbar-thumb:hover {
 .contact-scrollbar-day {
   scrollbar-width: thin !important;
   scrollbar-color: rgba(143, 107, 0, 0.4) transparent !important;
+}
+
+/* Shared modal surface: keep overlays and dialog motion consistent site-wide. */
+.site-modal-backdrop {
+  background: rgb(0 0 0 / 68%);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  animation: site-modal-backdrop-in 180ms ease-out both;
+}
+
+.site-modal-panel {
+  animation: site-modal-panel-in 200ms ease-out both;
+}
+
+.site-modal-backdrop[data-closing="true"] {
+  animation: site-modal-backdrop-out 180ms ease-in both;
+  pointer-events: none;
+}
+
+.site-modal-backdrop[data-closing="true"] .site-modal-panel {
+  animation: site-modal-panel-out 180ms ease-in both;
+}
+
+@keyframes site-modal-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes site-modal-backdrop-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes site-modal-panel-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes site-modal-panel-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-modal-backdrop,
+  .site-modal-panel,
+  .site-modal-backdrop[data-closing="true"],
+  .site-modal-backdrop[data-closing="true"] .site-modal-panel {
+    animation-duration: 1ms;
+  }
 }
 
 /* =========================================================================

@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { useGlobalStore } from '../../../stores/globalStore';
 import { useTranslation } from '../../../i18n/translations';
+import { useModalDismiss } from '../../../hooks/useModalDismiss';
 
 // High-fidelity image assets for Toyooran showcase (Optimized WebP)
 const HERO_RENDER = '/assets/images/projects/toyooran_hero_render_1791202411845.webp';
@@ -365,6 +366,10 @@ export function CaseStudySection({ stepBadge }: CaseStudySectionProps = {}) {
     image: string;
     caption: string;
   } | null>(null);
+  const { isClosing, requestClose: closeGallery } = useModalDismiss(
+    selectedGalleryItem !== null,
+    () => setSelectedGalleryItem(null),
+  );
   // Share toast status
   const [showShareToast, setShowShareToast] = useState(false);
 
@@ -848,16 +853,21 @@ export function CaseStudySection({ stepBadge }: CaseStudySectionProps = {}) {
       {/* ===================================================================== */}
       {selectedGalleryItem && (
         <div
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-black/95 backdrop-blur-xl animate-fade-in"
-          onClick={() => setSelectedGalleryItem(null)}
+          role="presentation"
+          data-closing={isClosing}
+          className="site-modal-backdrop fixed inset-0 z-[100] flex items-center justify-center overflow-hidden p-4 sm:p-6"
+          onClick={closeGallery}
         >
           <div
-            className="relative max-w-5xl w-full max-h-[90vh] flex flex-col items-center"
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedGalleryItem.caption}
+            className="site-modal-panel relative flex max-h-[90vh] w-full max-w-5xl flex-col items-center"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Close Button */}
             <button
-              onClick={() => setSelectedGalleryItem(null)}
+              onClick={closeGallery}
               className="absolute -top-12 right-0 w-10 h-10 rounded-full border border-white/20 bg-white/10 text-white flex items-center justify-center hover:bg-[#FFF083] hover:text-black transition-colors cursor-pointer"
             >
               ✕

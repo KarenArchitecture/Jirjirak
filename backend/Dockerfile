@@ -2,7 +2,7 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS development
 WORKDIR /workspace
 COPY . .
 EXPOSE 8080
-CMD ["dotnet", "watch", "--project", "src/Jirjirak.Api/Jirjirak.Api.csproj", "run", "--urls", "http://0.0.0.0:8080"]
+CMD ["dotnet", "run", "--no-launch-profile", "--project", "src/Jirjirak.Api/Jirjirak.Api.csproj", "--urls", "http://0.0.0.0:8080"]
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src

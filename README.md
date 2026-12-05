@@ -121,6 +121,15 @@ The initial `AppDbContext` is intentionally empty. No business entities, tables,
 
 PostgreSQL 17 runs as an official Docker image. Its data is stored in the named `postgres_data` volume and survives normal `docker compose down`.
 
+The API uses EF Core `EnsureCreatedAsync()` to create the schema when the database is empty. This is a simple development bootstrap; it does not apply incremental schema changes. Since this project intentionally has no migration files, when the model changes during development, recreate the local database volume if needed:
+
+```powershell
+docker compose down -v
+docker compose up --build -d
+```
+
+This removes local database data.
+
 To connect from a local database client during development:
 
 - Host: `localhost`
@@ -130,3 +139,15 @@ To connect from a local database client during development:
 - Password: value of `POSTGRES_PASSWORD` in `.env`
 
 Do not commit `.env` or production credentials.
+
+## Project admin panel
+
+The first content module is the project portfolio. Open `http://localhost:3000/admin` in development; it opens directly without a login screen. The temporary Development API allows project management without authentication. This is not production authentication.
+
+Project records include bilingual title, category and description, image URL, project link, client, year, accent color, technology tags, metrics, publication state and display order. Published records are served by `GET /api/projects`. In Development, admin endpoints are temporarily open; outside Development, they still require `X-Admin-Key` configured through `ADMIN_API_KEY`. A proper login and authorization system must be added before exposing the admin panel in production.
+
+Project images can be uploaded as JPG, PNG or WebP files up to 10 MB. Development uploads are saved under the ignored local API `wwwroot/uploads` folder. Production uploads are stored in the named `uploads_data` Docker volume and exposed through `/uploads/`.
+
+The project identifier is a URL slug (for example, `menro`), not a domain name; do not append `.ir`. It must be unique and contain lowercase English letters, numbers and hyphens. A public project-detail route is not part of the current implementation yet.
+
+The production Compose file requires `POSTGRES_PASSWORD` and `ADMIN_API_KEY` in `.env`.
