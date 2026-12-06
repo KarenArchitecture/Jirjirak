@@ -3,6 +3,7 @@ import {notFound,redirect} from "next/navigation";
 import DepartmentDetail from "../../../../legacy/pages/DepartmentDetail";
 import {DEPARTMENTS} from "../../../../legacy/data/departmentsData";
 import {isLocale} from "../../../../lib/locales";
+import {localizedMetadata} from "../../../../lib/seo";
 type Props={params:Promise<{locale:string;slug:string}>};
 export const dynamicParams=false;
 export function generateStaticParams(){
@@ -17,7 +18,7 @@ async function resolve(params:Props["params"]){
 }
 export async function generateMetadata({params}:Props):Promise<Metadata>{
  const {locale,department}=await resolve(params);
- return {title:locale==="fa"?department.nameFa:department.nameEn,description:locale==="fa"?department.descriptionFa:department.descriptionEn};
+ return localizedMetadata({locale,suffix:"/departments/"+department.slug,title:locale==="fa"?department.nameFa:department.nameEn,description:locale==="fa"?department.descriptionFa:department.descriptionEn,image:department.image});
 }
 export default async function Page({params}:Props){
  const {department}=await resolve(params);

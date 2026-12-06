@@ -3,6 +3,7 @@ import {notFound} from "next/navigation";
 import JournalDetail from "../../../../legacy/pages/JournalDetail";
 import {JOURNAL_ARTICLES} from "../../../../legacy/features/journal/data/journalData";
 import {isLocale} from "../../../../lib/locales";
+import {localizedMetadata} from "../../../../lib/seo";
 
 type Props={params:Promise<{locale:string;slug:string}>};
 export const dynamicParams=false;
@@ -15,7 +16,7 @@ async function resolve(params:Props["params"]){
 }
 export async function generateMetadata({params}:Props):Promise<Metadata>{
  const {locale,article}=await resolve(params);
- return {title:locale==="fa"?article.titleFa:article.titleEn, description:locale==="fa"?article.excerptFa:article.excerptEn};
+ return localizedMetadata({locale,suffix:"/journal/"+article.slug,title:locale==="fa"?article.titleFa:article.titleEn,description:locale==="fa"?article.excerptFa:article.excerptEn,image:article.image,type:"article"});
 }
 export default async function Page({params}:Props){
  const {article}=await resolve(params);

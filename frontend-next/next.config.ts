@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Keep metadata in initial HTML, including for clients that do not execute JavaScript.
+  htmlLimitedBots: /.*/,
   async redirects() {
     return [{ source: "/", destination: "/en", permanent: false }];
   },
