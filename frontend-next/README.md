@@ -1,0 +1,30 @@
+# Jirjirak Next.js migration preview
+
+Branch: feature/nextjs-seo-migration. The existing frontend, backend, database and admin are not replaced by this checkpoint. The preview UI is deliberately minimal and is not a redesign. Do not deploy this preview publicly.
+
+From the repository root, with Docker Desktop running:
+
+```powershell
+docker compose up -d
+docker compose -f compose.yaml -f compose.next.yaml up -d --build --no-deps frontend-next
+docker compose -f compose.yaml -f compose.next.yaml logs --tail 80 frontend-next
+```
+
+Original site: http://localhost:3000
+Preview: http://localhost:3001/en and http://localhost:3001/fa
+Health: http://localhost:3001/api/health (200 when ASP.NET and PostgreSQL are healthy).
+Root redirects to English; unknown locales should return 404. Inspect the HTML source for lang, dir, H1 and noindex. The preview is bound to loopback and disallows indexing. It has no production canonical or hreflang until actual publishable content is migrated.
+
+Stop only the preview:
+```powershell
+docker compose -f compose.yaml -f compose.next.yaml stop frontend-next
+```
+Do not run docker compose down -v; it removes database volumes.
+
+## Baseline before migrating visual components
+
+Use the existing site and record desktop/mobile screenshots, viewport, browser, OS, GPU, and whether hardware acceleration is on. On the affected desktop, use Chrome DevTools Performance to record the same 10–15 second scroll through the home page, with extensions disabled, three times. Save the trace, note long tasks, frame drops, scripting/rendering/painting and image/network sizes. Repeat on the migrated page at the same viewport with a production build. Check animation timings, RTL, galleries, links and the admin project workflow. Measure before changing animations, and compare after each optimization; no visual changes without approval. Use a disposable test project for writes, not production data.
+
+## Outstanding verification
+
+The dependency versions are pinned for Next/React, but the initial lockfile must be generated and committed after installation. Build, type check, localized HTML, 404, backend health and visual/performance baselines must be verified before proceeding. Existing project images and data remain managed by ASP.NET. Future migration work must remain on this branch; master merge belongs to the project team.

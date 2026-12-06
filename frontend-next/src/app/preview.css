@@ -1,0 +1,7 @@
+/* Temporary technical preview only. Do not use as the final design. */
+* { box-sizing: border-box; }
+body { margin: 0; background: #222; color: #e9e9e9; font-family: system-ui, sans-serif; }
+main { max-width: 48rem; margin: 12vh auto; padding: 2rem; line-height: 1.7; }
+h1 { color: #fff083; line-height: 1.25; }
+nav { display: flex; flex-wrap: wrap; gap: 1.5rem; }
+a { color: #fff083; }
