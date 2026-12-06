@@ -1,0 +1,10 @@
+**
+!frontend-next/
+!frontend-next/**
+!frontend/
+!frontend/public/
+!frontend/public/**
+frontend-next/node_modules/
+frontend-next/.next/
+frontend-next/.env*
+frontend-next/*.tsbuildinfo

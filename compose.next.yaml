@@ -1,0 +1,17 @@
+# Opt-in migration preview; the original Compose services remain unchanged.
+services:
+  frontend-next:
+    build:
+      context: .
+      dockerfile: frontend-next/Dockerfile
+      args:
+        SITE_URL: "${NEXT_SITE_URL:-http://127.0.0.1:3001}"
+    environment:
+      API_INTERNAL_URL: http://api:8080
+      SITE_URL: "${NEXT_SITE_URL:-http://127.0.0.1:3001}"
+      NEXT_ADMIN_PREVIEW_URL: "http://127.0.0.1:${FRONTEND_PORT:-3000}/admin"
+      NEXT_PREVIEW_DEMO_PROJECTS: "${NEXT_PREVIEW_DEMO_PROJECTS:-true}"
+    ports:
+      - "127.0.0.1:${NEXT_PREVIEW_PORT:-3001}:3001"
+    depends_on:
+      - api
