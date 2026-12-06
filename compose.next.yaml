@@ -6,6 +6,8 @@ services:
       dockerfile: frontend-next/Dockerfile
     environment:
       API_INTERNAL_URL: http://api:8080
+      NEXT_ADMIN_PREVIEW_URL: "http://127.0.0.1:${FRONTEND_PORT:-3000}/admin"
+      NEXT_PREVIEW_DEMO_PROJECTS: "${NEXT_PREVIEW_DEMO_PROJECTS:-true}"
     ports:
       - "127.0.0.1:${NEXT_PREVIEW_PORT:-3001}:3001"
     depends_on:

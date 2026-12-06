@@ -8,10 +8,10 @@ import {JournalSection} from "../../legacy/features/landing/sections/JournalSect
 import {ContactSection} from "../../legacy/features/landing/sections/ContactSection";
 import type {ProjectItem} from "../../legacy/features/landing/components/featured-models/types";
 
-export function HomeVisual({projects}: {projects: ProjectItem[] | null}){
+export function HomeVisual({projects, allowDemoProjects}: {projects: ProjectItem[] | null; allowDemoProjects: boolean}){
   return <div className="w-full">
     <HeroSection/><WhatWeBuildSection/>
-    <div style={{contentVisibility:"auto",containIntrinsicSize:"1px 1200px"}}><FeaturedProjectsSection initialProjects={projects}/></div>
+    <div style={{contentVisibility:"auto",containIntrinsicSize:"1px 1200px"}}><FeaturedProjectsSection initialProjects={projects} allowDemoProjects={allowDemoProjects}/></div>
     <div style={{contentVisibility:"auto",containIntrinsicSize:"1px 1000px"}}><CaseStudySection/></div>
     <div style={{contentVisibility:"auto",containIntrinsicSize:"1px 800px"}}><AboutSection variant="landing"/></div>
     <div style={{contentVisibility:"auto",containIntrinsicSize:"1px 800px"}}><JournalSection/></div>

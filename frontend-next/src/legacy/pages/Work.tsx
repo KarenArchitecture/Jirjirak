@@ -10,7 +10,7 @@ import { WorkCtaSection } from '../features/landing/sections/WorkCtaSection';
 
 import type { ProjectItem } from '../features/landing/components/featured-models/types';
 
-export default function Work({ projects }: { projects: ProjectItem[] | null }) {
+export default function Work({ projects, allowDemoProjects }: { projects: ProjectItem[] | null; allowDemoProjects: boolean }) {
   const { currentLang, isNight } = useGlobalStore();
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';
@@ -74,7 +74,7 @@ export default function Work({ projects }: { projects: ProjectItem[] | null }) {
           SECTION 01 / 04: FEATURED PROJECTS (Spatial 3D Model & Interactive Portfolio)
           Theme: Deep Dark
          ========================================================================= */}
-      <FeaturedProjectsSection initialProjects={projects} stepBadge={{ en: '01 / 04', fa: '۰۱ / ۰۴' }} />
+      <FeaturedProjectsSection initialProjects={projects} allowDemoProjects={allowDemoProjects} stepBadge={{ en: '01 / 04', fa: '۰۱ / ۰۴' }} />
 
       {/* =========================================================================
           SECTION 02 / 04: STUDIO CRAFT & ARCHITECTURAL BENCHMARKS (Luminous Light Slab)

@@ -44,3 +44,16 @@ The homepage now includes the original About/team, Journal and three-step Contac
 ## Visual checkpoint 4 — public pages
 
 About, Services, Work, Contact, Journal, journal details and department details are migrated under /en and /fa. The original page layouts and content are reused. Work receives the same server-fetched public projects as the homepage. Journal and department routes validate slugs on the server; unknown slugs return 404 instead of showing unrelated content. Article sharing URLs are populated after hydration, not during server rendering. Metadata uses the existing bilingual source. The /[locale]/home alias redirects to /[locale]. All preview pages remain noindex. Test desktop/mobile navigation, anchor links, back/forward, locale switching, article controls, department navigation and work data. Contact/newsletter are still demo-only; CMS, production redirects, admin routing, final SEO and performance audit remain pending. No local build/browser verification performed in the editing environment.
+
+## Checkpoint 5 — existing admin integration
+
+The Vite admin stays on the original local port. The Next.js preview offers a development-only /admin redirect to that panel. There is no admin API proxy and no key exposed to the browser. Both websites share the existing ASP.NET and PostgreSQL services; no database schema or backend changes. The admin Home button still opens the original Vite site. A production same-origin gateway or admin host plus real authentication is pending; the current backend bypasses authentication in Development and the existing admin does not supply production credentials. Do not expose the development services publicly.
+
+For visual comparison, the optional Compose preview enables NEXT_PREVIEW_DEMO_PROJECTS by default. For a real publishing test, set it false in the terminal, recreate only the preview container, and refresh:
+
+```powershell
+$env:NEXT_PREVIEW_DEMO_PROJECTS = "false"
+docker compose -f compose.yaml -f compose.next.yaml up -d --no-deps frontend-next
+```
+
+With this flag disabled, a successful empty API list shows the empty state; an unavailable API shows an unavailable state rather than sample projects. To restore the demo comparison, remove the environment override and recreate the preview. This flag defaults off outside the preview configuration. Hard-refresh the Next.js home/work pages after changes in the separate admin tab. The standalone case-study section remains static, independent of project publishing. Test with a disposable project, not real data. The read-only smoke check can be run from the root with `powershell -NoProfile -ExecutionPolicy Bypass -File frontend-next/scripts/check-preview.ps1`. It checks routes, noindex, health, admin handoff and published API IDs; it does not replace visual or CRUD testing. No tests were executed by the editing environment.

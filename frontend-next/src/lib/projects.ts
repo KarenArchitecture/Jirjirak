@@ -26,3 +26,8 @@ export async function getPublishedProjects(): Promise<ProjectItem[] | null> {
     }));
   } catch { return null; }
 }
+
+// This setting is off unless the local preview explicitly enables it.
+export function allowPreviewDemoProjects(): boolean {
+  return process.env.NEXT_PREVIEW_DEMO_PROJECTS === "true";
+}

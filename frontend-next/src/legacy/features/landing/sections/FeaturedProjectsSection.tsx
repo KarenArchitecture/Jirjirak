@@ -582,23 +582,26 @@ const childVariants: Variants = {
   },
 };
 
+const EMPTY_PROJECTS: ProjectItem[] = [];
+
 export interface FeaturedProjectsSectionProps {
   initialProjects?: ProjectItem[] | null;
+  allowDemoProjects?: boolean;
   stepBadge?: {
     en: string;
     fa: string;
   };
 }
 
-export function FeaturedProjectsSection({ stepBadge, initialProjects = null }: FeaturedProjectsSectionProps = {}) {
+export function FeaturedProjectsSection({ stepBadge, initialProjects = null, allowDemoProjects = false }: FeaturedProjectsSectionProps = {}) {
   const navigate = useNavigate();
   const { isNight, currentLang, landingLayoutMode, filterModelId } = useGlobalStore();
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';
 
   const [selectedDept, setSelectedDept] = useState<string>('all');
-  // Preserve the original preview fallback until the publishing policy is approved.
-  const visibleProjects = initialProjects?.length ? initialProjects : ALL_ARCHIVE_PROJECTS;
+  // Demo archive is opt-in for local visual comparison only.
+  const visibleProjects = initialProjects?.length ? initialProjects : allowDemoProjects ? ALL_ARCHIVE_PROJECTS : EMPTY_PROJECTS;
   const [currentIndex, setCurrentIndex] = useState<number | null>(null);
   const containerRef = useRef<HTMLElement>(null);
 
@@ -729,6 +732,7 @@ export function FeaturedProjectsSection({ stepBadge, initialProjects = null }: F
   }, [filteredProjects.length, currentIndex]);
 
   const handleNext = useCallback(() => {
+    if (filteredProjects.length === 0) return;
     setCurrentIndex((prev) => {
       if (prev === null) return 0;
       return (prev + 1) % filteredProjects.length;
@@ -736,6 +740,7 @@ export function FeaturedProjectsSection({ stepBadge, initialProjects = null }: F
   }, [filteredProjects.length]);
 
   const handlePrev = useCallback(() => {
+    if (filteredProjects.length === 0) return;
     setCurrentIndex((prev) => {
       if (prev === null) return filteredProjects.length - 1;
       return (prev - 1 + filteredProjects.length) % filteredProjects.length;
@@ -927,13 +932,17 @@ export function FeaturedProjectsSection({ stepBadge, initialProjects = null }: F
           onMouseLeave={() => window.dispatchEvent(new CustomEvent('jirjirak:suppress-header', { detail: false }))}
           className="w-full"
         >
-          <KineticBladesModel
+          {filteredProjects.length > 0 ? <KineticBladesModel
             projects={filteredProjects}
             currentIndex={currentIndex}
             onSelect={handleSelect}
             isNight={isNight}
             isFa={isFa}
-          />
+          /> : <p className="py-16 text-center text-brand-gray" role="status">
+            {initialProjects === null && !allowDemoProjects
+              ? (isFa ? 'دریافت پروژه‌ها موقتاً امکان‌پذیر نیست.' : 'Projects are temporarily unavailable.')
+              : (isFa ? 'در این دسته پروژه‌ای منتشر نشده است.' : 'No published projects in this category.')}
+          </p>}
         </div>
 
       </div>
