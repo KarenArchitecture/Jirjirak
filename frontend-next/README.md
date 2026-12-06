@@ -28,3 +28,7 @@ Use the existing site and record desktop/mobile screenshots, viewport, browser, 
 ## Outstanding verification
 
 The dependency versions are pinned for Next/React, but the initial lockfile must be generated and committed after installation. Build, type check, localized HTML, 404, backend health and visual/performance baselines must be verified before proceeding. Existing project images and data remain managed by ASP.NET. Future migration work must remain on this branch; master merge belongs to the project team.
+
+## Visual checkpoint 1
+
+The original header, footer, animated toolbox, logo variants, hero and What We Build section are ported into the Next.js preview. Both locale routes use the same visual source and initialize the store per locale before hydration. The original Vite files are not modified. Other homepage sections and destination pages are pending; navigation to them is not ready. Language curtain behavior and saved visual settings still need parity testing. The seven hero department images use existing WebP variants; decorative fireflies pause offscreen or when the tab is hidden. Missing local fonts/media are not fabricated. The Docker build copies the existing frontend/public directory. Compare both apps in the same viewport, including mobile and Persian RTL. No claims of visual parity or measured speed improvement until local browser verification.

@@ -2,8 +2,8 @@
 services:
   frontend-next:
     build:
-      context: ./frontend-next
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: frontend-next/Dockerfile
     environment:
       API_INTERNAL_URL: http://api:8080
     ports:
