@@ -1,0 +1,42 @@
+name: Next.js preview
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_ADMIN_PREVIEW_URL: http://127.0.0.1:3000/admin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build and start the Compose stack
+        run: docker compose -f compose.yaml -f compose.next.yaml up -d --build
+      - name: Check TypeScript
+        run: docker compose -f compose.yaml -f compose.next.yaml exec -T frontend-next npm run typecheck -- --incremental false
+      - name: Check Next.js, ASP.NET Core and PostgreSQL integration
+        shell: pwsh
+        run: |
+          curl --fail --silent --show-error --retry 40 --retry-all-errors --retry-delay 3 --max-time 6 http://127.0.0.1:3001/api/health
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          curl --fail --silent --show-error --retry 40 --retry-all-errors --retry-delay 3 --max-time 6 --output /dev/null http://127.0.0.1:3000/admin
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./frontend-next/scripts/check-preview.ps1
+      - name: Test localized pages, SEO and routing
+        run: node --test frontend-next/scripts/preview.test.mjs
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.next.yaml logs --no-color --tail=100
+      - name: Stop the test stack
+        if: always()
+        run: docker compose -f compose.yaml -f compose.next.yaml down -v

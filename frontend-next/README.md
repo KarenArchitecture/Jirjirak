@@ -1,6 +1,6 @@
 # Jirjirak Next.js migration preview
 
-Branch: feature/nextjs-seo-migration. The existing frontend, backend, database and admin are not replaced by this checkpoint. The preview UI is deliberately minimal and is not a redesign. Do not deploy this preview publicly.
+The bilingual Next.js preview runs alongside the existing Vite frontend and uses the same ASP.NET Core and PostgreSQL services. The preview is for local use and blocks search indexing.
 
 From the repository root, with Docker Desktop running:
 
@@ -25,9 +25,18 @@ Do not run docker compose down -v; it removes database volumes.
 
 Use the existing site and record desktop/mobile screenshots, viewport, browser, OS, GPU, and whether hardware acceleration is on. On the affected desktop, use Chrome DevTools Performance to record the same 10–15 second scroll through the home page, with extensions disabled, three times. Save the trace, note long tasks, frame drops, scripting/rendering/painting and image/network sizes. Repeat on the migrated page at the same viewport with a production build. Check animation timings, RTL, galleries, links and the admin project workflow. Measure before changing animations, and compare after each optimization; no visual changes without approval. Use a disposable test project for writes, not production data.
 
-## Outstanding verification
+## Automated verification
 
-The dependency versions are pinned for Next/React, but the initial lockfile must be generated and committed after installation. Build, type check, localized HTML, 404, backend health and visual/performance baselines must be verified before proceeding. Existing project images and data remain managed by ASP.NET. Future migration work must remain on this branch; master merge belongs to the project team.
+The Next.js preview workflow builds the Compose stack, checks TypeScript, and tests the Next.js health endpoint against ASP.NET Core and PostgreSQL. It also checks the Vite admin handoff and verifies that public project IDs match published admin records.
+
+With the Compose stack running, run the routing and SEO regression suite from the repository root:
+
+```powershell
+$env:NEXT_ADMIN_PREVIEW_URL = "http://127.0.0.1:3000/admin"
+node --test frontend-next/scripts/preview.test.mjs
+```
+
+The suite checks all 34 localized public routes, including language, text direction, canonical URLs, reciprocal language links, sitemap, structured data, redirects, 404s, and preview indexing protection. Set `PREVIEW_URL` or `SITE_URL` for a custom preview address or canonical origin. Use `npm ci` for direct Node installations. Manual visual comparison and admin write tests remain separate.
 
 ## Visual checkpoint 1
 

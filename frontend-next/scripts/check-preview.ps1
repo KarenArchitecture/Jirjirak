@@ -4,6 +4,8 @@ param(
   [string]$Original = "http://127.0.0.1:3000"
 )
 $ErrorActionPreference = "Stop"
+$curl = if ($IsLinux -or $IsMacOS) { "curl" } else { "curl.exe" }
+$nullDevice = if ($IsLinux -or $IsMacOS) { "/dev/null" } else { "NUL" }
 $Preview = $Preview.TrimEnd("/")
 $Original = $Original.TrimEnd("/")
 $health = Invoke-RestMethod "$Preview/api/health"
@@ -17,12 +19,12 @@ foreach ($locale in @("en", "fa")) {
     if ($page.Headers["X-Robots-Tag"] -notmatch "noindex") { throw "Preview indexing guard missing: $locale$route" }
     Write-Host "PASS: /$locale$route"
   }
-  $badCode = & curl.exe -s -o NUL -w "%{http_code}" "$Preview/$locale/journal/invalid-preview-smoke-test-slug"
+  $badCode = & $curl -s -o $nullDevice -w "%{http_code}" "$Preview/$locale/journal/invalid-preview-smoke-test-slug"
   if ($badCode -ne "404") { throw "Unknown article returned $badCode instead of 404" }
 }
 $adminPage = Invoke-WebRequest -UseBasicParsing "$Original/admin"
 if ($adminPage.StatusCode -ne 200) { throw "Existing admin page unavailable" }
-$adminTarget = & curl.exe -s -o NUL -w "%{redirect_url}" "$Preview/admin"
+$adminTarget = & $curl -s -o $nullDevice -w "%{redirect_url}" "$Preview/admin"
 if ($adminTarget -ne "$Original/admin") { throw "Admin redirect did not target $Original/admin" }
 Write-Host "PASS: existing admin and Next.js local handoff"
 $publicProjects = @(Invoke-RestMethod "$Original/api/projects")
