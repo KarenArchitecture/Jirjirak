@@ -4,6 +4,7 @@ import JournalDetail from "../../../../legacy/pages/JournalDetail";
 import {JOURNAL_ARTICLES} from "../../../../legacy/features/journal/data/journalData";
 import {isLocale} from "../../../../lib/locales";
 import {localizedMetadata} from "../../../../lib/seo";
+import {JsonLd,articleSchema} from "../../../../lib/structured-data";
 
 type Props={params:Promise<{locale:string;slug:string}>};
 export const dynamicParams=false;
@@ -19,6 +20,6 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
  return localizedMetadata({locale,suffix:"/journal/"+article.slug,title:locale==="fa"?article.titleFa:article.titleEn,description:locale==="fa"?article.excerptFa:article.excerptEn,image:article.image,type:"article"});
 }
 export default async function Page({params}:Props){
- const {article}=await resolve(params);
- return <JournalDetail key={article.slug} slug={article.slug}/>;
+ const {locale,article}=await resolve(params);
+ return <><JsonLd nodes={articleSchema(locale,article)}/><JournalDetail key={article.slug} slug={article.slug}/></>;
 }

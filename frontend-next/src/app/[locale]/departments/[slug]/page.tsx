@@ -4,6 +4,7 @@ import DepartmentDetail from "../../../../legacy/pages/DepartmentDetail";
 import {DEPARTMENTS} from "../../../../legacy/data/departmentsData";
 import {isLocale} from "../../../../lib/locales";
 import {localizedMetadata} from "../../../../lib/seo";
+import {JsonLd,departmentSchema} from "../../../../lib/structured-data";
 type Props={params:Promise<{locale:string;slug:string}>};
 export const dynamicParams=false;
 export function generateStaticParams(){
@@ -21,6 +22,6 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
  return localizedMetadata({locale,suffix:"/departments/"+department.slug,title:locale==="fa"?department.nameFa:department.nameEn,description:locale==="fa"?department.descriptionFa:department.descriptionEn,image:department.image});
 }
 export default async function Page({params}:Props){
- const {department}=await resolve(params);
- return <DepartmentDetail key={department.slug} slug={department.slug}/>;
+ const {locale,department}=await resolve(params);
+ return <><JsonLd nodes={departmentSchema(locale,department)}/><DepartmentDetail key={department.slug} slug={department.slug}/></>;
 }
