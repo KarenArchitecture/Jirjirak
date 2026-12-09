@@ -1,3 +1,4 @@
+using Jirjirak.Infrastructure.Intake;
 using Jirjirak.Api.Filters;
 using Jirjirak.Application;
 using Jirjirak.Infrastructure;
@@ -29,6 +30,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     await db.Database.EnsureCreatedAsync();
+    await scope.ServiceProvider.GetRequiredService<IntakeDb>().ApplyInitialSchemaAsync();
 }
 
 app.MapGet("/api/health", async Task<IResult> (AppDbContext db, CancellationToken ct) =>

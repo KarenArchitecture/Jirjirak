@@ -25,4 +25,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Intake/Initial.sql" LogicalName="Jirjirak.Intake.Initial.sql" />
+  </ItemGroup>
 </Project>
