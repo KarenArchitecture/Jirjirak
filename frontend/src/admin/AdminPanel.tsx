@@ -1,3 +1,4 @@
+import { AdminSidebar, adminTabLabel, type AdminTab } from './AdminSidebar';
 import { IntakePanel } from './IntakePanel';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
@@ -11,14 +12,8 @@ const blank:Draft={slug:'',department:'web-dev',titleEn:'',titleFa:'',categoryEn
 const categories=[['web-dev','وب و توسعه'],['branding','برندینگ و هویت'],['game','بازی و سه‌بعدی'],['seo-analytics','سئو و رشد'],['creative','استودیو خلاقیت'],['marketing','دیجیتال مارکتینگ'],['academy','آموزش و آکادمی']] as const;
 const fieldClass='mt-2 w-full rounded-xl border border-white/10 bg-[#1c1c1c] px-3 py-3 text-[#e9e9e9] outline-none focus:border-[#fff083]';
 
-const adminTabs = [
-  ['projects', 'پروژه‌ها'],
-  ['categories', 'دسته‌های خدمات'],
-  ['requests', 'درخواست‌های مشتریان'],
-] as const;
-
 export default function AdminPanel(){
- const [tab, setTab] = useState<(typeof adminTabs)[number][0]>('projects');
+ const [tab, setTab] = useState<AdminTab>('projects');
  const [projects,setProjects]=useState<Project[]>([]),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all');
  const [editing,setEditing]=useState<Project|null|undefined>(undefined),[draft,setDraft]=useState<Draft>(blank),[saving,setSaving]=useState(false),[uploading,setUploading]=useState(false);
@@ -76,14 +71,9 @@ export default function AdminPanel(){
  }
  const set=<K extends keyof Draft>(name:K,value:Draft[K])=>setDraft(d=>({...d,[name]:value}));
  return <div dir="rtl" className="min-h-screen bg-[#222] text-[#e9e9e9]">
-   <aside className="fixed inset-y-0 right-0 hidden w-64 border-l border-white/10 bg-[#1b1b1b] p-5 lg:block"><Link to="/" className="mb-12 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#222]"><img src="/favicon.svg" alt="" className="h-7 w-7 object-contain"/></span><span><b className="block">JIRJIRAK</b><small className="text-neutral-500">پنل مدیریت استودیو</small></span></Link><p className="mb-3 px-3 text-xs text-neutral-500">مدیریت محتوا</p></aside>
-   <main className="lg:mr-64"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#222]/90 px-5 py-4 backdrop-blur-xl sm:px-8"><div><small className="text-[#b3a85c]">مدیریت وب‌سایت</small><h1 className="font-bold">{adminTabs.find(([id]) => id === tab)?.[1]}</h1></div><Link to="/" className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm transition-colors hover:border-[#fff083] hover:text-[#fff083]" title="صفحه اصلی"><img src="/favicon.svg" alt="" className="h-5 w-5 object-contain"/>صفحه اصلی</Link></header>
+   <AdminSidebar tab={tab} onSelect={setTab} />
+   <main className="lg:mr-64"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#222]/90 px-5 py-4 backdrop-blur-xl sm:px-8"><div><small className="text-[#b3a85c]">مدیریت وب‌سایت</small><h1 className="font-bold">{adminTabLabel(tab)}</h1></div><Link to="/" className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm transition-colors hover:border-[#fff083] hover:text-[#fff083]" title="صفحه اصلی"><img src="/favicon.svg" alt="" className="h-5 w-5 object-contain"/>صفحه اصلی</Link></header>
    <section className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
-     <nav aria-label="بخش‌های مدیریت" className="flex flex-wrap gap-2">
-       {adminTabs.map(([id, title]) => <button type="button" key={id} aria-pressed={tab === id}
-         className={`rounded-xl border px-4 py-2 ${tab === id ? 'border-[#fff083]/50 text-[#fff083]' : 'border-white/10'}`}
-         onClick={() => setTab(id)}>{title}</button>)}
-     </nav>
      {tab !== 'projects' ? <IntakePanel key={tab} tab={tab} /> : <>
      {error&&<div className="flex items-center justify-between rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-200">{error}<button onClick={()=>setError('')}><X size={16}/></button></div>}
      <div className="grid gap-4 sm:grid-cols-3"><Stat icon={<FolderKanban/>} label="کل پروژه‌ها" n={projects.length}/><Stat icon={<Check/>} label="منتشرشده" n={projects.filter(p=>p.isPublished).length}/><Stat icon={<LayoutDashboard/>} label="پیش‌نویس" n={projects.filter(p=>!p.isPublished).length}/></div>

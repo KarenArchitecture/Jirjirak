@@ -99,7 +99,7 @@ export function ContactSection({
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [submitError, setSubmitError] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const [timelineChosen, setTimelineChosen] = useState(false);
   const [budgetChosen, setBudgetChosen] = useState(false);
   const submitting = useRef(false);
@@ -172,13 +172,31 @@ export function ContactSection({
     return () => ctx.revert();
   }, []);
 
-  const handleFormSubmit = async (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (currentStep !== 3 || submitting.current || !selectedServices.length || !userName.trim() || !userEmail.trim()) return;
+    if (currentStep !== 3 || submitting.current) return;
+
+    const form = e.currentTarget;
+    const name = form.elements.namedItem('contactName') as HTMLInputElement | null;
+    const email = form.elements.namedItem('contactEmail') as HTMLInputElement | null;
+    if (!selectedServices.length) {
+      setSubmitError(isFa ? 'حداقل یک خدمت انتخاب کنید.' : 'Select at least one service.');
+      return;
+    }
+    if (!name?.value.trim()) {
+      setSubmitError(isFa ? 'نام و نام‌خانوادگی را وارد کنید.' : 'Enter your full name.');
+      name?.focus();
+      return;
+    }
+    if (!email?.value.trim() || !email.validity.valid) {
+      setSubmitError(isFa ? 'یک ایمیل معتبر وارد کنید.' : 'Enter a valid email address.');
+      email?.focus();
+      return;
+    }
 
     submitting.current = true;
     setIsSubmitting(true);
-    setSubmitError(false);
+    setSubmitError('');
     try {
       const response = await fetch('/api/project-requests', {
         method: 'POST',
@@ -188,15 +206,31 @@ export function ContactSection({
           scope: selectedTier,
           timeline: timelineChosen ? selectedTimeline : null,
           budget: budgetChosen ? selectedBudget : null,
-          name: userName.trim(),
-          email: userEmail.trim(),
+          name: name.value.trim(),
+          email: email.value.trim(),
           message: userMessage.trim(),
         }),
       });
-      if (!response.ok) throw new Error();
+      if (response.status !== 201) {
+        const problem = await response.json().catch(() => null);
+        if (problem?.error === 'invalid_services') {
+          setSelectedServices([]);
+          setCategoryReload((value) => value + 1);
+          setStep1Error(true);
+          setDirection(-1);
+          setCurrentStep(1);
+          scrollToContactTop();
+          return;
+        }
+        throw new Error();
+      }
+      const receipt: { id?: string } = await response.json();
+      if (!receipt.id) throw new Error();
       setIsSubmitted(true);
     } catch {
-      setSubmitError(true);
+      setSubmitError(isFa
+        ? 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.'
+        : 'Your request could not be submitted. Please try again.');
     } finally {
       submitting.current = false;
       setIsSubmitting(false);
@@ -213,7 +247,7 @@ export function ContactSection({
     setUserName('');
     setUserEmail('');
     setUserMessage('');
-    setSubmitError(false);
+    setSubmitError('');
     setTimelineChosen(false);
     setBudgetChosen(false);
     scrollToContactTop();
@@ -389,6 +423,7 @@ export function ContactSection({
           <form
             id="contact-form-inputs"
             onSubmit={handleFormSubmit}
+            noValidate
             ref={formRef}
             className={`p-6 sm:p-8 lg:p-10 rounded-3xl border transition-all duration-500 relative overflow-hidden shadow-2xl ${
               isNight
@@ -823,6 +858,7 @@ export function ContactSection({
                         </label>
                         <input
                           type="text"
+                          name="contactName"
                           maxLength={160}
                           required
                           value={userName}
@@ -845,7 +881,7 @@ export function ContactSection({
                           </span>
                         </label>
                         <input
-                          type="email" maxLength={254}
+                          type="email" name="contactEmail" maxLength={254}
                           required
                           value={userEmail}
                           onChange={(e) => setUserEmail(e.target.value)}
@@ -903,7 +939,7 @@ export function ContactSection({
                         <span>{isFa ? 'مرحله قبل (مقیاس و بودجه)' : 'Back to Scale'}</span>
                       </button>
 
-                      {submitError && <p role="alert">{isFa ? 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.' : 'Your request could not be submitted. Please try again.'}</p>}
+                      {submitError && <p role="alert">{submitError}</p>}
                       <button
                         type="submit"
                         disabled={isSubmitting}
