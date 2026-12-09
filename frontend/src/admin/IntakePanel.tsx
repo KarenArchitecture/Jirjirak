@@ -14,6 +14,7 @@ type ProjectRequest = {
   id: string;
   name: string;
   email: string;
+  mobileNumber: string | null;
   message: string | null;
   createdAt: string;
   scope: number;
@@ -40,6 +41,22 @@ const categoryFields = [
   ['descFa', 'توضیح فارسی', 500],
   ['descEn', 'توضیح انگلیسی', 500],
 ] as const;
+
+function CopyMobile({ number }: { number: string }) {
+  const [feedback, setFeedback] = useState('');
+  return <span className="inline-flex flex-wrap items-center gap-2">
+    <bdi dir="ltr">{number}</bdi>
+    <button type="button" className={button} onClick={async () => {
+      try {
+        await navigator.clipboard.writeText(number);
+        setFeedback('کپی شد');
+      } catch {
+        setFeedback('کپی خودکار انجام نشد.');
+      }
+    }}>کپی شماره</button>
+    <span role="status" className="text-sm text-neutral-300">{feedback}</span>
+  </span>;
+}
 
 export function IntakePanel({ tab }: { tab: 'categories' | 'requests' }) {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -167,6 +184,10 @@ export function IntakePanel({ tab }: { tab: 'categories' | 'requests' }) {
           <time dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString('fa-IR')}</time>
         </div>
         <p><b>ایمیل</b> <bdi>{item.email}</bdi></p>
+        <div className="flex flex-wrap items-center gap-2">
+          <b>شماره همراه</b>
+          {item.mobileNumber ? <CopyMobile number={item.mobileNumber} /> : <span>ثبت نشده</span>}
+        </div>
         <p><b>خدمات</b> {item.services.map((service) => service.titleFa).join('، ')}</p>
         <dl className="grid gap-2 sm:grid-cols-3">
           <div><dt>مقیاس</dt><dd>{PROJECT_TIERS[item.scope]?.titleFa ?? '—'}</dd></div>

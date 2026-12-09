@@ -22,6 +22,10 @@ CREATE TABLE IF NOT EXISTS "ProjectRequests" (
     "CreatedAt" timestamptz NOT NULL
 );
 
+ALTER TABLE "ProjectRequests"
+    ADD COLUMN IF NOT EXISTS "MobileNumber" varchar(13)
+    CHECK ("MobileNumber" ~ '^[+]989[0-9]{9}$');
+
 CREATE TABLE IF NOT EXISTS "ProjectRequestServices" (
     "ProjectRequestId" uuid NOT NULL REFERENCES "ProjectRequests" ("Id") ON DELETE CASCADE,
     "ServiceCategoryId" varchar(80) NOT NULL REFERENCES "ServiceCategories" ("Id"),

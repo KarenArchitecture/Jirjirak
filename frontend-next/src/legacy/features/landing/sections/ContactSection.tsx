@@ -93,6 +93,7 @@ export function ContactSection({
 
   // 3. Step 3 State: User Contact Details
   const [userName, setUserName] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
   const [userEmail, setUserEmail] = useState('');
   const [userMessage, setUserMessage] = useState('');
 
@@ -178,6 +179,7 @@ export function ContactSection({
 
     const form = e.currentTarget;
     const name = form.elements.namedItem('contactName') as HTMLInputElement | null;
+    const mobile = form.elements.namedItem('contactMobile') as HTMLInputElement | null;
     const email = form.elements.namedItem('contactEmail') as HTMLInputElement | null;
     if (!selectedServices.length) {
       setSubmitError(isFa ? 'حداقل یک خدمت انتخاب کنید.' : 'Select at least one service.');
@@ -191,6 +193,12 @@ export function ContactSection({
     if (!email?.value.trim() || !email.validity.valid) {
       setSubmitError(isFa ? 'یک ایمیل معتبر وارد کنید.' : 'Enter a valid email address.');
       email?.focus();
+      return;
+    }
+
+    if (!/^09[0-9]{9}$/.test(mobileNumber)) {
+      setSubmitError(isFa ? 'شماره همراه ۱۱ رقمی را با ۰۹ وارد کنید.' : 'Enter an 11-digit mobile number starting with 09.');
+      mobile?.focus();
       return;
     }
 
@@ -208,6 +216,7 @@ export function ContactSection({
           budget: budgetChosen ? selectedBudget : null,
           name: name.value.trim(),
           email: email.value.trim(),
+          mobileNumber,
           message: userMessage.trim(),
         }),
       });
@@ -246,6 +255,7 @@ export function ContactSection({
     setSelectedBudget(1);
     setUserName('');
     setUserEmail('');
+    setMobileNumber('');
     setUserMessage('');
     setSubmitError('');
     setTimelineChosen(false);
@@ -894,6 +904,28 @@ export function ContactSection({
                         />
                       </div>
                     </div>
+
+                    <label className="mb-6 flex flex-col gap-1.5">
+                      <span className="flex items-center justify-between text-xs font-bold uppercase tracking-widest">
+                        <span>{isFa ? 'شماره همراه' : 'Mobile number'}</span>
+                        <span className="text-[10px] font-medium opacity-60">{isFa ? '(الزامی)' : '(Required)'}</span>
+                      </span>
+                      <input
+                        type="tel" name="contactMobile" inputMode="numeric" autoComplete="tel-national"
+                        dir="ltr" required value={mobileNumber} placeholder="09122942816"
+                        onChange={(event) => {
+                          const digits = event.target.value.trim().replace(/[۰-۹٠-٩]/g, (digit) =>
+                            String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06f0 : 0x0660)));
+                          const local = digits.replace(/^(?:\+98|0098|98)(?=9)/, '0');
+                          if (/^(?:0[0-9]{0,10})?$/.test(local)) setMobileNumber(local);
+                        }}
+                          className={`w-full px-4 py-3 border rounded-xl text-sm focus:outline-none transition-colors ${
+                            isNight
+                              ? 'bg-brand-surface border-white/10 text-white placeholder-neutral-500 focus:border-[#fff083]'
+                              : 'bg-gray-50 border-gray-200 text-brand-dark placeholder-neutral-400 focus:border-[#8f6b00]'
+                          }`}
+                      />
+                    </label>
 
                     {/* Message Textarea */}
                     <div className="flex flex-col gap-1.5 mb-8">
