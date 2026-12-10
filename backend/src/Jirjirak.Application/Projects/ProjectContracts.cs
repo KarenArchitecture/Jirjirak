@@ -29,7 +29,6 @@ public interface IProjectRepository
     Task<bool> SlugExistsAsync(string slug,Guid? exceptId,CancellationToken ct);
     void Add(Project project); void Remove(Project project);
 }
-public interface IUnitOfWork { IProjectRepository Projects { get; } Task<int> SaveChangesAsync(CancellationToken ct); }
 public interface IProjectService
 {
     Task<IReadOnlyList<ProjectDto>> ListAsync(bool publishedOnly,CancellationToken ct);

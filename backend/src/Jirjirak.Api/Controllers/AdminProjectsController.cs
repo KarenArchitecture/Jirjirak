@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Jirjirak.Api.Filters;
 using Jirjirak.Application.Projects;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
+using Jirjirak.Application.Persistence;
 namespace Jirjirak.Api.Controllers;
 [ApiController]
 [Route("api/admin/projects")]
@@ -16,14 +16,14 @@ public sealed class AdminProjectsController(IProjectService projects):Controller
     {
         try{return Ok(await projects.CreateAsync(request,ct));}
         catch(ValidationException ex){return BadRequest(new{error=ex.Message});}
-        catch(DbUpdateException){return Conflict(new{error="ذخیره انجام نشد؛ شناسه‌ی آدرس احتمالاً تکراری است."});}
+        catch(PersistenceWriteException){return Conflict(new{error="ذخیره انجام نشد؛ شناسه‌ی آدرس احتمالاً تکراری است."});}
     }
     [HttpPut("{id:guid}")]
     public async Task<ActionResult<ProjectDto>> Update(Guid id,ProjectUpsertRequest request,CancellationToken ct)
     {
         try{var p=await projects.UpdateAsync(id,request,ct);return p is null?NotFound():Ok(p);}
         catch(ValidationException ex){return BadRequest(new{error=ex.Message});}
-        catch(DbUpdateException){return Conflict(new{error="ذخیره انجام نشد؛ شناسه‌ی آدرس احتمالاً تکراری است."});}
+        catch(PersistenceWriteException){return Conflict(new{error="ذخیره انجام نشد؛ شناسه‌ی آدرس احتمالاً تکراری است."});}
     }
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id,CancellationToken ct)=>

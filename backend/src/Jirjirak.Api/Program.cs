@@ -1,9 +1,9 @@
-using Jirjirak.Infrastructure.Intake;
+using Jirjirak.Application.Uploads;
+using Jirjirak.Infrastructure.Uploads;
+using Jirjirak.Application.Persistence;
 using Jirjirak.Api.Filters;
 using Jirjirak.Application;
 using Jirjirak.Infrastructure;
-using Jirjirak.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -16,6 +16,7 @@ builder.Services.AddControllers();
 builder.Services.AddScoped<AdminApiKeyFilter>();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddSingleton<IProjectImageStorage>(new ProjectImageStorage(webRoot));
 
 var app = builder.Build();
 
@@ -28,16 +29,14 @@ if (app.Environment.IsDevelopment())
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await db.Database.EnsureCreatedAsync();
-    await scope.ServiceProvider.GetRequiredService<IntakeDb>().ApplyInitialSchemaAsync();
+    await scope.ServiceProvider.GetRequiredService<IDatabaseMaintenance>().InitializeAsync();
 }
 
-app.MapGet("/api/health", async Task<IResult> (AppDbContext db, CancellationToken ct) =>
+app.MapGet("/api/health", async Task<IResult> (IDatabaseMaintenance database, CancellationToken ct) =>
 {
     try
     {
-        if (!await db.Database.CanConnectAsync(ct))
+        if (!await database.IsAvailableAsync(ct))
         {
             return Results.Problem(
                 title: "Service unavailable",

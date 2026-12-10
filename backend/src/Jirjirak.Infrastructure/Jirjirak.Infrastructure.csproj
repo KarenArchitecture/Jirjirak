@@ -26,6 +26,7 @@
     </PackageReference>
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="Intake/Initial.sql" LogicalName="Jirjirak.Intake.Initial.sql" />
+    <EmbeddedResource Include="Persistence/Schema/Portfolio.sql" LogicalName="Jirjirak.Schema.Portfolio.sql" />
+    <EmbeddedResource Include="Persistence/Schema/Intake.sql" LogicalName="Jirjirak.Schema.Intake.sql" />
   </ItemGroup>
 </Project>

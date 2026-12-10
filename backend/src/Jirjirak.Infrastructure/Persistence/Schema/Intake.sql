@@ -1,5 +1,3 @@
-SELECT pg_advisory_xact_lock(14291801);
-
 CREATE TABLE IF NOT EXISTS "ServiceCategories" (
     "Id" varchar(80) PRIMARY KEY,
     "TitleFa" varchar(160) NOT NULL,
