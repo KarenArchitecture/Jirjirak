@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace Jirjirak.Infrastructure.Intake;
 
@@ -58,7 +59,12 @@ public sealed class IntakeDb(DbContextOptions<IntakeDb> options) : DbContext(opt
         using var reader = new StreamReader(stream);
         var sql = await reader.ReadToEndAsync();
         await using var transaction = await Database.BeginTransactionAsync();
-        await Database.ExecuteSqlRawAsync(sql);
+        // The embedded SQL is static. Execute it verbatim so regex braces are not
+        // interpreted as EF Core composite format placeholders.
+        await using var command = Database.GetDbConnection().CreateCommand();
+        command.Transaction = transaction.GetDbTransaction();
+        command.CommandText = sql;
+        await command.ExecuteNonQueryAsync();
         await transaction.CommitAsync();
     }
 }
