@@ -223,16 +223,8 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   const [selectedDept, setSelectedDept] = useState<DepartmentCategory>('leadership');
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
 
-  // Preload all team portraits once so switching department tabs never blinks or flashes
-  useEffect(() => {
-    ALL_TEAM_MEMBERS.forEach((member) => {
-      const candidates = getCandidateUrls(member.image, true);
-      if (candidates[0]) {
-        const img = new Image();
-        img.src = candidates[0];
-      }
-    });
-  }, []);
+  // Only portraits for the mounted department are requested by the browser.
+  // Do not eagerly probe every team member's image on initial page load.
 
   // Horizontal click+drag and touch+drag scroller with kinetic momentum physics (matching Landing Work filter)
   const filtersScrollRef = useRef<HTMLDivElement>(null);
@@ -501,7 +493,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
                     <img
                       src={resolvedSrc}
                       alt={isFa ? member.nameFa : member.nameEn}
-                      loading="eager"
+                      loading="lazy"
                       decoding="async"
                       onError={(e) => {
                         const target = e.currentTarget;

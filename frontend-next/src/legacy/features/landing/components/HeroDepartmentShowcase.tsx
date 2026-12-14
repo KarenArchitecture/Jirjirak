@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { observeAnimationVisibility } from '../../../hooks/observeAnimationVisibility';
 import { useGlobalStore } from '../../../stores/globalStore';
 
 const DEFAULT_STUDIO_IMAGE = '/assets/images/departments/Creative-Studio.webp';
@@ -167,6 +168,8 @@ export function HeroDepartmentShowcase({
 }: HeroDepartmentShowcaseProps) {
   const currentLang = useGlobalStore((state) => state.currentLang);
   const isFa = currentLang === 'FA';
+  const showcaseRef = useRef<HTMLDivElement>(null);
+  const warmedImages = useRef(false);
 
   const [hoveredDeptId, setHoveredDeptId] = useState<string | null>(null);
   const [lockedDeptId, setLockedDeptId] = useState<string | null>(null);
@@ -228,12 +231,23 @@ export function HeroDepartmentShowcase({
     setIsImageFading(false);
   };
 
-  // Preload all department images in background cache without triggering React re-renders
+  // Warm the other department images only as the visitor approaches the
+  // showcase. Keep the default image eager and user-selected requests immediate.
   useEffect(() => {
-    SHOWCASE_DEPARTMENTS.forEach((dept) => {
-      const img = new Image();
-      img.src = dept.image;
-    });
+    const element = showcaseRef.current;
+    if (!element) return;
+    return observeAnimationVisibility(element, active => {
+      if (!active || warmedImages.current) return;
+      warmedImages.current = true;
+      const urls = new Set(SHOWCASE_DEPARTMENTS.map(dept => dept.image));
+      urls.delete(DEFAULT_STUDIO_IMAGE);
+      for (const url of urls) {
+        const img = new Image();
+        img.fetchPriority = 'low';
+        img.decoding = 'async';
+        img.src = url;
+      }
+    }, '400px 0px');
   }, []);
 
   // Department click handler:
@@ -278,7 +292,7 @@ export function HeroDepartmentShowcase({
   }, []);
 
   return (
-    <div className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-12 select-none">
+    <div ref={showcaseRef} className="relative w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-12 select-none">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
         {/* ========================================================================= */}
         {/* LEFT / CENTER COLUMN: DISPLAY VIEWPORT (Building or Department Image)    */}

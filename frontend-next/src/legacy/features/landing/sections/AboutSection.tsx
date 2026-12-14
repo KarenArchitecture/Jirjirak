@@ -172,6 +172,8 @@ export function AboutSection({ variant = 'landing' }: AboutSectionProps) {
                 <img
                   src="/assets/images/team/founders-thumb.webp"
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className={`absolute inset-0 w-full h-full object-cover object-center filter blur-md transition-opacity duration-700 ${
                     isPhotoLoaded ? 'opacity-0' : 'opacity-100'
                   }`}
@@ -181,6 +183,8 @@ export function AboutSection({ variant = 'landing' }: AboutSectionProps) {
                 <img
                   src="/assets/images/team/founders-opt.webp"
                   alt="Jirjirak Studio Founders"
+                  loading="lazy"
+                  decoding="async"
                   onLoad={() => setIsPhotoLoaded(true)}
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;

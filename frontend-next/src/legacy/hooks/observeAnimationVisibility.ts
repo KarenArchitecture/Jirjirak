@@ -3,7 +3,7 @@
  * Start before entering the viewport to avoid a visible startup hitch.
  * No animation settings, DOM visibility, or accessibility state are changed.
  */
-export function observeAnimationVisibility(element: Element, onChange: (active: boolean) => void) {
+export function observeAnimationVisibility(element: Element, onChange: (active: boolean) => void, rootMargin = '100px 0px') {
   let inRange = typeof IntersectionObserver === 'undefined';
   let previous: boolean | undefined;
   let disposed = false;
@@ -20,7 +20,7 @@ export function observeAnimationVisibility(element: Element, onChange: (active: 
       inRange = entry.isIntersecting;
       sync();
     },
-    { rootMargin: '100px 0px', threshold: 0 }
+    { rootMargin, threshold: 0 }
   );
   observer?.observe(element);
   document.addEventListener('visibilitychange', sync);
