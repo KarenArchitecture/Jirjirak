@@ -1,4 +1,4 @@
-import { createContext, createElement, useContext, useState, type ReactNode } from 'react';
+import { createContext, createElement, useContext, useEffect, useState, type ReactNode } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 import { ambientAudio } from '../services/ambientAudio';
 import { Logo3DStyleId } from '../components/ui/logo-3d/types';
@@ -52,7 +52,21 @@ interface GlobalState {
   triggerTransition: (action: () => void, targetLang?: 'EN' | 'FA') => void;
 }
 
-const makeStore = (lang: 'EN' | 'FA', navigateLocale: (lang: 'EN' | 'FA') => void) => createStore<GlobalState>()((set, get) => ({
+const makeStore = (lang: 'EN' | 'FA', navigateLocale: (lang: 'EN' | 'FA') => void) => {
+  // Timers belong to this locale provider, not to the lifetime of the tab.
+  const timers = new Set<ReturnType<typeof setTimeout>>();
+  const schedule = (callback: () => void, delay: number) => {
+    const timer = setTimeout(() => {
+      timers.delete(timer);
+      callback();
+    }, delay);
+    timers.add(timer);
+  };
+  const cancelTimers = () => {
+    timers.forEach(timer => clearTimeout(timer));
+    timers.clear();
+  };
+  const store = createStore<GlobalState>()((set, get) => ({
   isWorldLoaded: false,
   setWorldLoaded: (loaded) => set({ isWorldLoaded: loaded }),
 
@@ -112,7 +126,7 @@ const makeStore = (lang: 'EN' | 'FA', navigateLocale: (lang: 'EN' | 'FA') => voi
     if (get().transitionPhase !== 'idle') return;
     const nextNight = !get().isNight;
     set({ iconNightPreview: nextNight });
-    setTimeout(() => {
+    schedule(() => {
       get().triggerTransition(() => {
         set({ isNight: nextNight });
         ambientAudio.setNightMode(nextNight);
@@ -134,7 +148,7 @@ const makeStore = (lang: 'EN' | 'FA', navigateLocale: (lang: 'EN' | 'FA') => voi
     set({ iconLangPreview: nextLang });
 
     // 2. Wait 550ms for the keycap flip animation to finish cleanly
-    setTimeout(() => {
+    schedule(() => {
       // 3. Now trigger the transition curtain.
       // Layout, direction (RTL/LTR) and texts will ONLY apply when curtain is fully covering the screen!
       get().triggerTransition(() => {
@@ -181,29 +195,32 @@ const makeStore = (lang: 'EN' | 'FA', navigateLocale: (lang: 'EN' | 'FA') => voi
 
     // 2. Screen is completely covered (at 800ms).
     // Now execute state changes (theme colors, RTL layout, texts) safely and silently behind the curtain!
-    setTimeout(() => {
+    schedule(() => {
       action();
       set({ transitionPhase: 'paused' });
     }, 800);
 
     // 3. Exactly after 4 FULL SECONDS of coverage (800ms + 4000ms = 4800ms), begin Uncovering!
-    setTimeout(() => {
+    schedule(() => {
       set({ transitionPhase: 'uncovering' });
     }, 4800);
 
     // 4. Return to idle after uncovering finishes (4800ms + 800ms = 5600ms)
-    setTimeout(() => {
+    schedule(() => {
       set({ 
         transitionPhase: 'idle',
         transitionLang: undefined 
       });
     }, 5600);
   },
-}));
+  }));
+  return { store, cancelTimers };
+};
 
 const StoreContext = createContext<StoreApi<GlobalState> | null>(null);
 export function GlobalStoreProvider({lang, navigateLocale, children}: {lang: 'EN' | 'FA'; navigateLocale: (lang: 'EN' | 'FA') => void; children: ReactNode}) {
-  const [store] = useState(() => makeStore(lang, navigateLocale));
+  const [{store, cancelTimers}] = useState(() => makeStore(lang, navigateLocale));
+  useEffect(() => cancelTimers, [cancelTimers]);
   return createElement(StoreContext.Provider, {value: store}, children);
 }
 export function useGlobalStore(): GlobalState;

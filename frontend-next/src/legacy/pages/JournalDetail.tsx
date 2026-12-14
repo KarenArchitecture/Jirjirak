@@ -5,6 +5,7 @@ import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../i18n/translations';
 import type { JournalArticle } from '../features/journal/data/journalData';
 import { JOURNAL_SUMMARIES } from '../features/journal/data/journalSummaries';
+import { useRestartableTimeout } from '../hooks/useRestartableTimeout';
 
 // A per-article store keeps high-frequency progress updates local to the two
 // progress indicators instead of re-rendering the entire article and sidebar.
@@ -70,6 +71,7 @@ export default function JournalDetail({ article }: { article: JournalArticle }) 
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
   const activeHeadingRef = useRef('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const { schedule: scheduleCopyHide } = useRestartableTimeout();
   const [shareUrl, setShareUrl] = useState('');
   useEffect(() => { setShareUrl(window.location.href); }, [slug, currentLang]);
   const [isBookmarked, setIsBookmarked] = useState(false);
@@ -129,7 +131,7 @@ export default function JournalDetail({ article }: { article: JournalArticle }) 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
     setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
+    scheduleCopyHide(() => setCopiedLink(false), 2500);
   };
 
   // Content text in active language

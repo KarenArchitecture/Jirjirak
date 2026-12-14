@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useRestartableTimeout } from '../../../../hooks/useRestartableTimeout';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   DepartmentCategory,
@@ -236,6 +237,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   const hasDragged = useRef(false);
   const dragDistance = useRef(0);
   const touchStartX = useRef(0);
+  const { schedule: scheduleDragReset, cancel: cancelDragReset } = useRestartableTimeout();
 
   const stopMomentum = useCallback(() => {
     if (momentumRaf.current) {
@@ -247,6 +249,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   const handleFiltersMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!filtersScrollRef.current) return;
     stopMomentum();
+    cancelDragReset();
     setIsMouseDown(true);
     hasDragged.current = false;
     dragDistance.current = 0;
@@ -294,13 +297,14 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
       momentumRaf.current = requestAnimationFrame(glide);
     }
 
-    setTimeout(() => {
+    scheduleDragReset(() => {
       hasDragged.current = false;
     }, 60);
   };
 
   const handleFiltersTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     stopMomentum();
+    cancelDragReset();
     hasDragged.current = false;
     if (e.touches.length > 0) {
       touchStartX.current = e.touches[0].clientX;
@@ -317,7 +321,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   };
 
   const handleFiltersTouchEnd = () => {
-    setTimeout(() => {
+    scheduleDragReset(() => {
       hasDragged.current = false;
     }, 60);
   };
