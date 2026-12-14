@@ -3,7 +3,7 @@ import { Link } from '../../../navigation';
 import { gsap } from '../../../animations/gsap';
 import { useGlobalStore } from '../../../stores/globalStore';
 import { useTranslation } from '../../../i18n/translations';
-import { JOURNAL_ARTICLES } from '../../journal/data/journalData';
+import { JOURNAL_SUMMARIES } from '../../journal/data/journalSummaries';
 
 export function JournalSection() {
   const containerRef = useRef<HTMLElement>(null);
@@ -15,8 +15,8 @@ export function JournalSection() {
   const [activeCategory, setActiveCategory] = useState('ALL');
 
   const filteredArticles = activeCategory === 'ALL'
-    ? JOURNAL_ARTICLES
-    : JOURNAL_ARTICLES.filter((art) => art.category === activeCategory);
+    ? JOURNAL_SUMMARIES
+    : JOURNAL_SUMMARIES.filter((art) => art.category === activeCategory);
 
   useEffect(() => {
     if (!listRef.current) return;

@@ -1,9 +1,10 @@
 "use client";
-import { useState, useEffect, useMemo, useSyncExternalStore, useRef } from 'react';
+import { useState, useEffect, useSyncExternalStore, useRef } from 'react';
 import { Link } from '../navigation';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../i18n/translations';
-import { JOURNAL_ARTICLES } from '../features/journal/data/journalData';
+import type { JournalArticle } from '../features/journal/data/journalData';
+import { JOURNAL_SUMMARIES } from '../features/journal/data/journalSummaries';
 
 // A per-article store keeps high-frequency progress updates local to the two
 // progress indicators instead of re-rendering the entire article and sidebar.
@@ -53,23 +54,16 @@ function SidebarReadingProgress({ progress, isFa }: { progress: ReadingProgress;
   );
 }
 
-export default function JournalDetail({ slug }: { slug: string }) {
+export default function JournalDetail({ article }: { article: JournalArticle }) {
+  const slug = article.slug;
   const currentLang = useGlobalStore(state => state.currentLang);
   const isFa = currentLang === 'FA';
   const t = useTranslation()(currentLang);
 
-  // Find active article
-  const article = useMemo(() => {
-    return JOURNAL_ARTICLES.find((a) => a.slug === slug) || JOURNAL_ARTICLES[0];
-  }, [slug]);
-
-  // Index and Next/Prev
-  const articleIndex = useMemo(() => {
-    return JOURNAL_ARTICLES.findIndex((a) => a.slug === article.slug);
-  }, [article.slug]);
-
-  const prevArticle = articleIndex > 0 ? JOURNAL_ARTICLES[articleIndex - 1] : JOURNAL_ARTICLES[JOURNAL_ARTICLES.length - 1];
-  const nextArticle = articleIndex < JOURNAL_ARTICLES.length - 1 ? JOURNAL_ARTICLES[articleIndex + 1] : JOURNAL_ARTICLES[0];
+  // The server resolves the selected article; adjacent cards only need summaries.
+  const articleIndex = JOURNAL_SUMMARIES.findIndex(a => a.slug === slug);
+  const prevArticle = articleIndex > 0 ? JOURNAL_SUMMARIES[articleIndex - 1] : JOURNAL_SUMMARIES[JOURNAL_SUMMARIES.length - 1];
+  const nextArticle = articleIndex < JOURNAL_SUMMARIES.length - 1 ? JOURNAL_SUMMARIES[articleIndex + 1] : JOURNAL_SUMMARIES[0];
 
   // Reading Progress State
   const [progress] = useState(createReadingProgress);

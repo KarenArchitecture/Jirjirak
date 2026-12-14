@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
 import { locales, type Locale } from "./locales";
-import { JOURNAL_ARTICLES } from "../legacy/features/journal/data/journalData";
+import { JOURNAL_SUMMARIES } from "../legacy/features/journal/data/journalSummaries";
 import { DEPARTMENTS } from "../legacy/data/departmentsData";
 
 // All routes are preview candidates, not a publication approval list.
 // Replace the static content registry with per-translation publication data when the CMS arrives.
 export const publicRouteSuffixes = [
   "", "/about", "/services", "/work", "/contact", "/journal",
-  ...JOURNAL_ARTICLES.map(article => "/journal/" + article.slug),
+  ...JOURNAL_SUMMARIES.map(article => "/journal/" + article.slug),
   ...DEPARTMENTS.map(department => "/departments/" + department.slug),
 ];
 
