@@ -1,6 +1,7 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Check, Eye, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { blankTranslation, suggestSlug, validSlug, type DemoArticle, type Locale, type Translation } from './articleDemo';
+import { blankTranslation, blankSection, categories, localImage, readingMinutes, suggestSlug, toPreviewArticle, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
+import { JournalArticleView } from '../../pages/JournalDetail';
 
 const control='w-full min-w-0 rounded-xl border border-white/10 bg-[#1c1c1c] px-3 py-2.5 text-sm text-[#e9e9e9] outline-none focus:border-[#fff083]';
 const secondary='inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm hover:border-[#fff083] hover:text-[#fff083] disabled:opacity-50';
@@ -18,30 +19,6 @@ function Status({translation}:{translation?:Translation}) {
     {!translation?'ایجاد نشده':translation.status==='published'?'انتشار آزمایشی':'پیش‌نویس'}
   </span>;
 }
-function InlineText({text}:{text:string}) {
-  return <>{text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g).map((part,i)=>part.startsWith('**')&&part.endsWith('**')&&part.length>4?<strong key={i}>{part.slice(2,-2)}</strong>:part.startsWith('*')&&part.endsWith('*')&&part.length>2?<em key={i}>{part.slice(1,-1)}</em>:<span key={i}>{part}</span>)}</>;
-}
-// Deliberately limited preview. React escapes text; never interpret raw HTML.
-function BodyPreview({body}:{body:string}) {
-  const lines=body.split(/\r?\n/);
-  const nodes:ReactNode[]=[];
-  for(let i=0;i<lines.length;i++){
-    const line=lines[i];
-    if(!line.trim())continue;
-    if(/^[-*] /.test(line)){
-      const items:ReactNode[]=[];const start=i;
-      while(i<lines.length&&/^[-*] /.test(lines[i])){
-        items.push(<li key={i}><InlineText text={lines[i].slice(2)}/></li>);i++;
-      }
-      i--;
-      nodes.push(<ul key={start} className="list-disc space-y-1 ps-6">{items}</ul>);
-    }else if(line.startsWith('## '))nodes.push(<h2 key={i} className="pt-3 text-xl font-bold"><InlineText text={line.slice(3)}/></h2>);
-    else if(line.startsWith('### '))nodes.push(<h3 key={i} className="pt-2 text-lg font-semibold"><InlineText text={line.slice(4)}/></h3>);
-    else if(line.startsWith('> '))nodes.push(<blockquote key={i} className="border-s-2 border-[#b3a85c] ps-4 italic"><InlineText text={line.slice(2)}/></blockquote>);
-    else nodes.push(<p key={i} className="whitespace-pre-wrap break-words"><InlineText text={line}/></p>);
-  }
-  return <div className="space-y-3 leading-relaxed">{nodes}</div>;
-}
 export function JournalAdminPanel({articles,onChange}:Props) {
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<'all'|'draft'|'published'|'missing'>('all');
@@ -53,7 +30,6 @@ export function JournalAdminPanel({articles,onChange}:Props) {
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
   const [dirty,setDirty]=useState(false);
-  const bodyRef=useRef<HTMLTextAreaElement>(null);
   const translations=articles.flatMap(a=>languages.flatMap(l=>a.translations[l]?[a.translations[l]!]:[]));
   const visible=articles.filter(a=>{
     const q=query.trim().toLocaleLowerCase();
@@ -83,7 +59,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     const slug=draft.slug.trim().normalize('NFC');
     if(!draft.title.trim()||!validSlug(slug,locale)){setError('عنوان و شناسه معتبر الزامی است.');return;}
     if(articles.some(a=>a.id!==editing.id&&a.translations[locale]?.slug===slug)){setError('این شناسه در زبان انتخاب‌شده تکراری است.');return;}
-    if(status==='published'&&(!draft.excerpt.trim()||!draft.body.trim())){setError('برای انتشار آزمایشی، خلاصه و متن مقاله را تکمیل کنید.');return;}
+    if(status==='published'&&(!draft.excerpt.trim()||!draft.lead.trim()||!draft.sections.some(s=>s.paragraphs.trim()||s.bullets.trim()||s.quote.trim()||(s.calloutType&&s.calloutText.trim()))||!localImage(draft.cover)||!draft.author.trim()||!draft.date)){setError('برای انتشار آزمایشی، خلاصه، مقدمه، متن بخش‌ها، تصویر محلی، نویسنده و تاریخ را تکمیل کنید.');return;}
     if(status==='published'&&!window.confirm('انتشار فقط در محیط آزمایشی شبیه‌سازی می‌شود. ادامه می‌دهید؟'))return;
     const saved:Translation={...draft,title:draft.title.trim(),slug,status,updatedAt:new Date().toISOString()};
     const next:DemoArticle={...editing,translations:{...editing.translations,[locale]:saved}};
@@ -98,14 +74,14 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     onChange(languages.some(l=>next.translations[l])?articles.map(a=>a.id===next.id?next:a):articles.filter(a=>a.id!==next.id));
     setEditing(null);setDirty(false);setError('');setNotice('ترجمه آزمایشی حذف شد.');
   }
-  function format(prefix:string,suffix=''){
-    const el=bodyRef.current;
-    if(!el)return;
-    const start=el.selectionStart,end=el.selectionEnd;
-    const selection=draft.body.slice(start,end);
-    const text=selection||(locale==='en'?'Text':'متن');
-    change('body',draft.body.slice(0,start)+prefix+text+suffix+draft.body.slice(end));
-    requestAnimationFrame(()=>{if(bodyRef.current===el){el.focus();el.setSelectionRange(start+prefix.length,start+prefix.length+text.length);}});
+  function editSection(id:string,patch:Partial<Section>){
+    change('sections',draft.sections.map(s=>s.id===id?{...s,...patch}:s));
+  }
+  function moveSection(index:number,delta:number){
+    const next=[...draft.sections],target=index+delta;
+    if(target<0||target>=next.length)return;
+    [next[index],next[target]]=[next[target],next[index]];
+    change('sections',next);
   }
   const demoNotice=<div role="note" className="rounded-xl border border-[#fff083]/20 bg-[#fff083]/5 px-4 py-3 text-sm text-[#fff083]">نسخه آزمایشی رابط کاربری — داده‌ها فقط در حافظه این صفحه مدیریت می‌شوند. با بارگذاری مجدد از بین می‌روند؛ هیچ درخواست API یا انتشار واقعی انجام نمی‌شود.</div>;
   if(!editing)return <div className="space-y-6">
@@ -130,7 +106,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     </div>
   </div>;
   const dir=locale==='en'?'ltr':'rtl';
-  const localCover=/^\/assets\/images\/[a-zA-Z0-9_/-]+\.(?:webp|png|jpe?g)$/i.test(draft.cover)?draft.cover:'';
+  const localCover=localImage(draft.cover);
   return <div className="space-y-5">
     {demoNotice}
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -140,27 +116,48 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     </div>
     {error&&<div role="alert" className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{error}</div>}
     {notice&&<div role="status" className="rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{notice}</div>}
-    {preview?<article lang={locale} dir={dir} className="mx-auto max-w-3xl space-y-5 rounded-2xl bg-[#e9e9e9] p-6 text-[#222] sm:p-10">
-      <p className="text-sm font-medium text-[#766020]">{draft.category||'Journal'}</p><h2 className="break-words text-3xl font-bold">{draft.title||'—'}</h2>
-      <p className="text-lg text-neutral-600">{draft.excerpt}</p>{localCover&&<img src={localCover} alt={draft.coverAlt} className="aspect-video w-full rounded-xl object-cover"/>}
-      {draft.author&&<p className="text-sm text-neutral-600">{draft.author}</p>}<BodyPreview body={draft.body}/>
-    </article>:<div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+    {preview?<div className="space-y-2">
+      <p className="text-xs text-neutral-400">پیش‌نمایش با قالب واقعی ژورنال نسخه Vite؛ لینک‌های خروجی و اشتراک‌گذاری غیرفعال‌اند. پیشنهادهای مطالعه نمونه‌اند.</p>
+      <JournalArticleView key={editing.id+'-'+locale} article={toPreviewArticle(draft,editing.id)} isFa={locale==='fa'} preview={{coverAlt:draft.coverAlt,dateIso:draft.date,authorBio:draft.authorBio,authorBadge:draft.authorBadge}}/>
+    </div>:<div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className={panel+' space-y-5'}>
         <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">محتوای مقاله</h2><span className="text-xs text-neutral-400">{dirty?'تغییرات ذخیره نشده':'بدون تغییر ذخیره‌نشده'}</span></div>
         <Field label="عنوان مقاله"><input className={control+' text-lg font-semibold'} dir={dir} maxLength={200} value={draft.title} onChange={e=>change('title',e.target.value)}/></Field>
         <Field label="خلاصه"><textarea className={control} rows={3} dir={dir} maxLength={1000} value={draft.excerpt} onChange={e=>change('excerpt',e.target.value)}/></Field>
-        <div className="space-y-2"><label htmlFor="journal-body" className="text-sm text-neutral-300">متن مقاله</label>
-          <div className="flex flex-wrap gap-1 rounded-xl border border-white/10 bg-[#222] p-2" dir="ltr">
-            {([['H2','## ',''],['H3','### ',''],['Bold','**','**'],['Italic','*','*'],['List','- ',''],['Quote','> ','']] as const).map(([label,prefix,suffix])=><button type="button" key={label} className="rounded-lg px-3 py-2 text-xs hover:bg-white/10 focus-visible:outline focus-visible:outline-[#fff083]" onMouseDown={e=>e.preventDefault()} onClick={()=>format(prefix,suffix)}>{label}</button>)}
-          </div>
-          <textarea id="journal-body" ref={bodyRef} className={control+' min-h-[330px] resize-y leading-relaxed'} dir={dir} lang={locale} maxLength={200000} value={draft.body} onChange={e=>change('body',e.target.value)}/>
-          <div className="flex justify-between gap-2 text-xs text-neutral-400"><span>ویرایشگر Markdown ساده با پیش‌نمایش امن</span><span>{draft.body.trim()?draft.body.trim().split(/\s+/).length:0} واژه</span></div>
-        </div>
+        <Field label="مقدمه مقاله"><textarea className={control} dir={dir} rows={4} maxLength={5000} value={draft.lead} onChange={e=>change('lead',e.target.value)}/></Field>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4"><h3 className="font-bold">بخش‌های مقاله</h3><span className="text-xs text-neutral-400">{wordCount(draft)} واژه · حدود {readingMinutes(draft)} دقیقه</span></div>
+        <p className="text-xs text-neutral-400">سرفصل‌ها به‌صورت خودکار فهرست مطالب را می‌سازند. هر بخش با قالب اصلی ژورنال نمایش داده می‌شود.</p>
+        {draft.sections.map((section,index)=><section key={section.id} className="space-y-4 rounded-xl border border-white/10 bg-[#252525] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">بخش {index+1}</b><div className="flex gap-1">
+            <button type="button" aria-label="انتقال بخش به بالا" disabled={index===0} className={secondary+' !px-2 !py-1'} onClick={()=>moveSection(index,-1)}>↑</button>
+            <button type="button" aria-label="انتقال بخش به پایین" disabled={index===draft.sections.length-1} className={secondary+' !px-2 !py-1'} onClick={()=>moveSection(index,1)}>↓</button>
+            <button type="button" aria-label="حذف بخش" className={secondary+' !px-2 !py-1 text-red-300'} onClick={()=>{if(window.confirm('این بخش حذف شود؟'))change('sections',draft.sections.filter(s=>s.id!==section.id));}}><Trash2 size={15}/></button>
+          </div></div>
+          <Field label="سرفصل (اختیاری)"><input className={control} dir={dir} maxLength={200} value={section.heading} onChange={e=>editSection(section.id,{heading:e.target.value})}/></Field>
+          <Field label="پاراگراف‌ها" hint="پاراگراف‌ها را با یک خط خالی جدا کنید."><textarea className={control} dir={dir} rows={6} maxLength={50000} value={section.paragraphs} onChange={e=>editSection(section.id,{paragraphs:e.target.value})}/></Field>
+          <details className="rounded-xl border border-white/10 p-3">
+            <summary className="cursor-pointer text-sm text-neutral-200">نقل‌قول و منبع{section.quote?' •':''}</summary>
+            <div className="mt-3 space-y-3"><Field label="نقل‌قول"><textarea className={control} dir={dir} rows={3} maxLength={3000} value={section.quote} onChange={e=>editSection(section.id,{quote:e.target.value})}/></Field><Field label="منبع / گوینده"><input className={control} dir={dir} maxLength={300} value={section.citation} onChange={e=>editSection(section.id,{citation:e.target.value})}/></Field></div>
+          </details>
+          <details className="rounded-xl border border-white/10 p-3">
+            <summary className="cursor-pointer text-sm text-neutral-200">نکته برجسته{section.calloutType?' •':''}</summary>
+            <div className="mt-3 space-y-3"><Field label="نوع"><select className={control} value={section.calloutType} onChange={e=>editSection(section.id,{calloutType:e.target.value as Section['calloutType']})}><option value="">بدون نکته</option><option value="tip">Tip — راهنما</option><option value="insight">Insight — بینش</option><option value="warning">Warning — هشدار</option></select></Field>{section.calloutType&&<><Field label="عنوان نکته"><input className={control} dir={dir} maxLength={200} value={section.calloutTitle} onChange={e=>editSection(section.id,{calloutTitle:e.target.value})}/></Field><Field label="متن نکته"><textarea className={control} dir={dir} rows={3} maxLength={3000} value={section.calloutText} onChange={e=>editSection(section.id,{calloutText:e.target.value})}/></Field></>}</div>
+          </details>
+          <Field label="فهرست نکات" hint="هر نکته در یک خط."><textarea className={control} dir={dir} rows={3} maxLength={10000} value={section.bullets} onChange={e=>editSection(section.id,{bullets:e.target.value})}/></Field>
+        </section>)}
+        <button type="button" className={secondary+' w-full border-dashed'} onClick={()=>change('sections',[...draft.sections,blankSection()])}><Plus size={16}/>افزودن بخش</button>
       </div>
       <div className="space-y-4">
         <section className={panel+' space-y-4'}><h3 className="font-bold">مشخصات و تصویر</h3>
-          <Field label="دسته‌بندی"><input className={control} dir={dir} maxLength={100} value={draft.category} onChange={e=>change('category',e.target.value)}/></Field>
+          <Field label="دسته‌بندی"><select className={control} value={draft.category} onChange={e=>change('category',e.target.value as Category)}>{categories.map(c=><option key={c[0]} value={c[0]}>{c[1]} — {c[2]}</option>)}</select></Field>
+          <Field label="تاریخ انتشار آزمایشی"><input className={control} type="date" dir="ltr" value={draft.date} onChange={e=>change('date',e.target.value)}/></Field>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.featured} onChange={e=>change('featured',e.target.checked)}/>مقاله ویژه (آزمایشی)</label>
           <Field label="نویسنده"><input className={control} dir={dir} maxLength={160} value={draft.author} onChange={e=>change('author',e.target.value)}/></Field>
+          <Field label="نقش حرفه‌ای نویسنده"><input className={control} dir={dir} maxLength={160} value={draft.authorRole} onChange={e=>change('authorRole',e.target.value)}/></Field>
+          <Field label="تصویر نویسنده (مسیر محلی)"><input className={control} dir="ltr" maxLength={2048} value={draft.authorAvatar} onChange={e=>change('authorAvatar',e.target.value)}/></Field>
+          {localImage(draft.authorAvatar)&&<img src={localImage(draft.authorAvatar)} alt={draft.author} className="h-16 w-16 rounded-full object-cover"/>}
+          <Field label="نشان نویسنده"><input className={control} dir={dir} maxLength={160} value={draft.authorBadge} onChange={e=>change('authorBadge',e.target.value)}/></Field>
+          <Field label="معرفی نویسنده"><textarea className={control} dir={dir} rows={4} maxLength={2000} value={draft.authorBio} onChange={e=>change('authorBio',e.target.value)}/></Field>
           <Field label="برچسب‌ها" hint="با ویرگول جدا کنید."><input className={control} dir={dir} maxLength={500} value={draft.tags} onChange={e=>change('tags',e.target.value)}/></Field>
           <Field label="مسیر تصویر نمونه" hint="فقط تصاویر محلی موجود؛ بارگذاری واقعی هنوز فعال نیست."><input className={control} dir="ltr" placeholder="/assets/images/…" maxLength={2048} value={draft.cover} onChange={e=>change('cover',e.target.value)}/></Field>
           {localCover&&<img src={localCover} alt={draft.coverAlt} className="aspect-video w-full rounded-lg object-cover"/>}

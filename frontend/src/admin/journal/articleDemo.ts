@@ -1,34 +1,82 @@
-// UI-only model. This is not a proposed backend contract.
+import { JOURNAL_ARTICLES, type JournalArticle } from '../../features/journal/data/journalData';
+
+// UI-only editorial model, not a proposed API or database schema.
 export type Locale = 'en' | 'fa';
-export type Translation = {
-  title: string; slug: string; excerpt: string; body: string;
-  category: string; author: string; tags: string; cover: string; coverAlt: string;
-  seoTitle: string; seoDescription: string; status: 'draft' | 'published';
-  updatedAt: string;
+export type Category = JournalArticle['category'];
+export const categories = [
+  ['DESIGN','Design','طراحی'],['BUILD','Build','توسعه'],
+  ['GROW','Grow','رشد'],['EXPERIMENT','Experiment','تجربه']
+] as const;
+export type Section = {
+  id:string; heading:string; paragraphs:string; bullets:string;
+  quote:string; citation:string;
+  calloutType:''|'tip'|'insight'|'warning'; calloutTitle:string; calloutText:string;
 };
-export type DemoArticle = { id: string; translations: Partial<Record<Locale, Translation>> };
-export function blankTranslation(): Translation {
-  return { title:'', slug:'', excerpt:'', body:'', category:'', author:'', tags:'',
-    cover:'', coverAlt:'', seoTitle:'', seoDescription:'', status:'draft', updatedAt:'' };
+export type Translation = {
+  title:string; slug:string; excerpt:string; lead:string; sections:Section[];
+  category:Category; author:string; authorRole:string; authorAvatar:string; authorBio:string; authorBadge:string;
+  tags:string; cover:string; coverAlt:string; date:string; featured:boolean;
+  seoTitle:string; seoDescription:string; status:'draft'|'published'; updatedAt:string;
+};
+export type DemoArticle = { id:string; translations:Partial<Record<Locale,Translation>> };
+export function blankSection():Section {
+  return {id:crypto.randomUUID(),heading:'',paragraphs:'',bullets:'',quote:'',citation:'',calloutType:'',calloutTitle:'',calloutText:''};
 }
-export function createDemoArticles(): DemoArticle[] {
-  return [
-    { id:'demo-design', translations:{
-      en:{ ...blankTranslation(), title:'Designing with intention', slug:'designing-with-intention',
-        excerpt:'A short demonstration of the editorial workflow.',
-        body:'## Start with the purpose\nEvery design decision should serve a clear purpose.\n\n## Make the experience clear\n- Start with the reader.\n- Remove unnecessary distractions.\n\n**Example content only.**',
-        category:'Design', author:'Demo author', tags:'Design, UX', cover:'/assets/images/journal/killed-idea.webp',
-        coverAlt:'Example editorial cover', status:'published', updatedAt:'2026-12-01T12:00:00Z' },
-      fa:{ ...blankTranslation(), title:'طراحی با هدف مشخص', slug:'طراحی-هدفمند',
-        excerpt:'نمونه‌ای برای نمایش روند ویرایش مقاله.', body:'## از هدف شروع کنید\nهر تصمیم طراحی باید هدف روشنی داشته باشد.',
-        category:'طراحی', updatedAt:'2026-12-01T12:00:00Z' }
-    }},
-    { id:'demo-seo', translations:{
-      en:{ ...blankTranslation(), title:'A thoughtful approach to SEO', slug:'thoughtful-seo',
-        excerpt:'An example draft for the editorial team.', body:'## Useful content\nWrite for the reader first.',
-        category:'SEO', updatedAt:'2026-12-02T12:00:00Z' }
-    }}
-  ];
+export function blankTranslation():Translation {
+  return {title:'',slug:'',excerpt:'',lead:'',sections:[],category:'DESIGN',author:'',authorRole:'',authorAvatar:'',authorBio:'',authorBadge:'',
+    tags:'',cover:'',coverAlt:'',date:'',featured:false,seoTitle:'',seoDescription:'',status:'draft',updatedAt:''};
+}
+export function createDemoArticles():DemoArticle[] {
+  // Clone the four existing static articles into the isolated mock archive.
+  return JOURNAL_ARTICLES.map(a=>{
+    const translations:DemoArticle['translations']={};
+    for(const locale of ['en','fa'] as const){
+      const fa=locale==='fa', content=fa?a.contentFa:a.contentEn;
+      translations[locale]={...blankTranslation(),
+        title:fa?a.titleFa:a.titleEn,slug:a.slug,excerpt:fa?a.excerptFa:a.excerptEn,
+        lead:content.lead, category:a.category, author:fa?a.author.nameFa:a.author.nameEn,
+        authorRole:fa?a.author.roleFa:a.author.roleEn,authorAvatar:a.author.avatar,
+        authorBadge:fa?'هم‌بنیان‌گذار جیرجیرک':'Jirjirak Co-Founder',
+        authorBio:fa?'علاقه‌مند به کاوش در مرزهای مشترک هنر و تکنولوژی، معماری نرم‌افزارهای پایدار و خلق تجارب تعاملی که فراتر از ابزارهای معمولی حس برانگیزند.':'Exploring the intersection of tactile design, durable engineering, and software that makes people feel alive.',
+        tags:(fa?a.tagsFa:a.tagsEn).join(', '),cover:a.image,coverAlt:fa?a.titleFa:a.titleEn,
+        date:new Date(a.dateEn+' UTC').toISOString().slice(0,10),featured:!!a.featured,status:'published',
+        sections:content.sections.map((s,i)=>({id:s.headingId||'section-'+i,heading:s.heading||'',
+          paragraphs:s.paragraphs.join('\n\n'),bullets:(s.bulletPoints||[]).join('\n'),
+          quote:s.quote?.text||'',citation:s.quote?.citation||'',
+          calloutType:s.callout?.type||'',calloutTitle:s.callout?.title||'',calloutText:s.callout?.text||''}))
+      };
+    }
+    return {id:'demo-copy-'+a.id,translations};
+  });
+}
+export const localImage=(path:string)=>/^\/assets\/images\/[a-zA-Z0-9_/-]+\.(?:webp|png|jpe?g)$/i.test(path)?path:'';
+export function wordCount(t:Translation) {
+  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,s.paragraphs,s.bullets,s.quote,s.citation,s.calloutType?s.calloutTitle:'',s.calloutType?s.calloutText:''])].join(' ').trim();
+  return words?words.split(/\s+/).length:0;
+}
+export function readingMinutes(t:Translation) {return Math.max(1,Math.ceil(wordCount(t)/200));}
+const paragraphs=(value:string)=>value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
+const bullets=(value:string)=>value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+export function toPreviewArticle(t:Translation, id:string):JournalArticle {
+  const category=categories.find(c=>c[0]===t.category)||categories[0];
+  const content:JournalArticle['contentEn']={lead:t.lead,sections:t.sections.map(s=>({
+    headingId:'cms-'+s.id,heading:s.heading.trim()||undefined,
+    paragraphs:paragraphs(s.paragraphs),
+    ...(s.quote.trim()?{quote:{text:s.quote,citation:s.citation}}:{}),
+    ...(s.calloutType&&s.calloutText.trim()?{callout:{type:s.calloutType,title:s.calloutTitle,text:s.calloutText}}:{}),
+    ...(s.bullets.trim()?{bulletPoints:bullets(s.bullets)}:{})
+  }))};
+  const date=new Date(t.date+'T12:00:00Z');
+  const validDate=!!t.date&&!Number.isNaN(date.getTime());
+  return {id,slug:t.slug,category:t.category,categoryLabelEn:category[1],categoryLabelFa:category[2],
+    titleEn:t.title||'Untitled',titleFa:t.title||'بدون عنوان',excerptEn:t.excerpt,excerptFa:t.excerpt,
+    readTimeEn:readingMinutes(t)+' min read',readTimeFa:readingMinutes(t).toLocaleString('fa-IR')+' دقیقه مطالعه',
+    dateEn:validDate?date.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}):'Unscheduled',
+    dateFa:validDate?date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}):'بدون تاریخ',
+    featured:t.featured,image:localImage(t.cover),author:{nameEn:t.author,nameFa:t.author,roleEn:t.authorRole,roleFa:t.authorRole,avatar:localImage(t.authorAvatar)},
+    tagsEn:t.tags.split(/[,،]/).map(s=>s.trim()).filter(Boolean),tagsFa:t.tags.split(/[,،]/).map(s=>s.trim()).filter(Boolean),
+    headings:t.sections.filter(s=>s.heading.trim()).map(s=>({id:'cms-'+s.id,titleEn:s.heading,titleFa:s.heading})),
+    contentEn:content,contentFa:content};
 }
 export function suggestSlug(title: string, locale: Locale) {
   const normalized=title.normalize('NFC').trim().toLowerCase();
