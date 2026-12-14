@@ -1,8 +1,19 @@
-using Jirjirak.Application.Projects;
-using Jirjirak.Infrastructure.Persistence.Repositories;
+using Jirjirak.Application.Persistence;
+using Microsoft.EntityFrameworkCore;
+
 namespace Jirjirak.Infrastructure.Persistence;
-public sealed class UnitOfWork(AppDbContext db,IProjectRepository projects):IUnitOfWork
+
+internal sealed class UnitOfWork(AppDbContext db) : IUnitOfWork
 {
-    public IProjectRepository Projects=>projects;
-    public Task<int> SaveChangesAsync(CancellationToken ct)=>db.SaveChangesAsync(ct);
+    public async Task<int> SaveChangesAsync(CancellationToken ct)
+    {
+        try
+        {
+            return await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException exception)
+        {
+            throw new PersistenceWriteException(exception);
+        }
+    }
 }

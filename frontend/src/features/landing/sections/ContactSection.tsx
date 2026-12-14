@@ -4,11 +4,8 @@ import { useLenis } from 'lenis/react';
 import { gsap } from '../../../animations/gsap';
 import { useGlobalStore } from '../../../stores/globalStore';
 import { useTranslation } from '../../../i18n/translations';
-import { ContactTiersColumn } from '../components/ContactTiersColumn';
+import { BUDGET_TIERS, ContactTiersColumn, PROJECT_TIERS, TIMELINE_TIERS } from '../components/ContactTiersColumn';
 
-/* =========================================================================
-   SERVICE OPTIONS FOR STEP 1
-   ========================================================================= */
 interface ServiceOption {
   id: string;
   titleFa: string;
@@ -17,82 +14,7 @@ interface ServiceOption {
   descEn: string;
 }
 
-const SERVICE_OPTIONS: ServiceOption[] = [
-  {
-    id: 'web-design',
-    titleFa: 'طراحی وب و توسعه پلتفرم',
-    titleEn: 'Web Design & Development',
-    descFa: 'سایت‌های مدرن، پرفورمنس بالا و انیمیشن‌های روان',
-    descEn: 'Bespoke, high-performance sites with fluid interactions',
-  },
-  {
-    id: 'ui-ux',
-    titleFa: 'طراحی UI/UX محصول',
-    titleEn: 'UI/UX Product Design',
-    descFa: 'طراحی تجربه کاربری، پروتوتایپینگ و دیزاین سیستم',
-    descEn: 'Intuitive user experiences, wireframes & design systems',
-  },
-  {
-    id: 'branding-identity',
-    titleFa: 'برندینگ و هویت بصری',
-    titleEn: 'Branding & Visual Identity',
-    descFa: 'لوگو، تایپوگرافی اختصاصی و کتابچه هویت برند',
-    descEn: 'Identity systems, typography, color palettes & guidelines',
-  },
-  {
-    id: 'digital-marketing',
-    titleFa: 'دیجیتال مارکتینگ و رشد',
-    titleEn: 'Digital Marketing & Growth',
-    descFa: 'استراتژی جذب کاربر، کمپین‌ها و نرخ تبدیل',
-    descEn: 'Acquisition strategy, performance marketing & CRO',
-  },
-  {
-    id: 'content-creation',
-    titleFa: 'تولید محتوا و روایت‌گری',
-    titleEn: 'Content Creation & Storytelling',
-    descFa: 'سناریونویسی، مدیاهای تعاملی و داستان برند',
-    descEn: 'Creative copy, brand narrative & interactive media',
-  },
-  {
-    id: 'seo-analytics',
-    titleFa: 'سئو تخصصی و تحلیل داده',
-    titleEn: 'Technical SEO & Analytics',
-    descFa: 'بهینه‌سازی موتورهای جستجو و تحلیل رفتار مخاطب',
-    descEn: 'Search performance, telemetry & conversion insights',
-  },
-  {
-    id: 'graphic-design',
-    titleFa: 'طراحی گرافیک و تصویرسازی',
-    titleEn: 'Graphic Design & Illustration',
-    descFa: 'طراحی پوستر، آرت‌ورک‌های بصری و بسته‌بندی',
-    descEn: 'Visual arts, packaging, collateral & digital assets',
-  },
-  {
-    id: 'something-weird',
-    titleFa: 'ایده‌ای عجیب و دیوانه‌وار',
-    titleEn: 'Something Weird & Insane',
-    descFa: 'پروژه‌های نامتعارف، هوش مصنوعی یا خلاقیت مرزگستر',
-    descEn: 'Experimental 3D/AI frontiers or radical unconventional concepts',
-  },
-];
 
-/* =========================================================================
-   TIER LABELS FOR STEP 3 RECAP
-   ========================================================================= */
-const SCOPE_LABELS = {
-  fa: ['ایده چابک و اولیه (Micro)', 'محصول محوری و پایدار (Core)', 'شاهکار پرچمدار (Flagship)', 'اکوسیستم جامع (Enterprise)'],
-  en: ['Micro Launch', 'Core Foundation', 'Flagship Experience', 'Comprehensive Ecosystem'],
-};
-
-const TIMELINE_LABELS = {
-  fa: ['ضرب‌الاجل (۲ الی ۴ هفته)', 'منطقی و پیوسته (۱ الی ۳ ماه)', 'عمیق و جامع (۳ الی ۶ ماه)'],
-  en: ['Sprint (2-4 Weeks)', 'Steady (1-3 Months)', 'Deep Horizon (3-6 Months)'],
-};
-
-const BUDGET_LABELS = {
-  fa: ['چابک (Lean)', 'استاندارد استودیویی (Standard)', 'بدون محدودیت و فاخر (Bold)'],
-  en: ['Lean Seed', 'Studio Standard', 'Unrestricted Bold'],
-};
 
 export interface ContactSectionProps {
   step?: string;
@@ -146,7 +68,23 @@ export function ContactSection({
   const [step1Error, setStep1Error] = useState(false);
 
   // 1. Step 1 State: Multi-select services
-  const [selectedServices, setSelectedServices] = useState<string[]>(['web-design']);
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [SERVICE_OPTIONS, setServiceOptions] = useState<ServiceOption[]>([]);
+  const [categoryState, setCategoryState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [categoryReload, setCategoryReload] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/service-categories', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        setServiceOptions(await response.json());
+        setCategoryState('ready');
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCategoryState('error');
+      });
+    return () => controller.abort();
+  }, [categoryReload]);
 
   // 2. Step 2 State: Tiers (Scope, Timeline, Budget)
   const [selectedTier, setSelectedTier] = useState<number>(1);
@@ -155,13 +93,17 @@ export function ContactSection({
 
   // 3. Step 3 State: User Contact Details
   const [userName, setUserName] = useState('');
+  const [mobileNumber, setMobileNumber] = useState('');
   const [userEmail, setUserEmail] = useState('');
   const [userMessage, setUserMessage] = useState('');
 
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
-  const [lastSubmittedData, setLastSubmittedData] = useState<any>(null);
+  const [submitError, setSubmitError] = useState('');
+  const [timelineChosen, setTimelineChosen] = useState(false);
+  const [budgetChosen, setBudgetChosen] = useState(false);
+  const submitting = useRef(false);
 
   const toggleService = (id: string) => {
     setStep1Error(false);
@@ -231,67 +173,93 @@ export function ContactSection({
     return () => ctx.revert();
   }, []);
 
-  // Form submission handler: Packages all 3 steps' data together for future backend API
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (currentStep !== 3 || submitting.current) return;
 
-    if (!userName.trim() || !userEmail.trim()) {
+    const form = e.currentTarget;
+    const name = form.elements.namedItem('contactName') as HTMLInputElement | null;
+    const mobile = form.elements.namedItem('contactMobile') as HTMLInputElement | null;
+    const email = form.elements.namedItem('contactEmail') as HTMLInputElement | null;
+    if (!selectedServices.length) {
+      setSubmitError(isFa ? 'حداقل یک خدمت انتخاب کنید.' : 'Select at least one service.');
+      return;
+    }
+    if (!name?.value.trim()) {
+      setSubmitError(isFa ? 'نام و نام‌خانوادگی را وارد کنید.' : 'Enter your full name.');
+      name?.focus();
+      return;
+    }
+    if (!email?.value.trim() || !email.validity.valid) {
+      setSubmitError(isFa ? 'یک ایمیل معتبر وارد کنید.' : 'Enter a valid email address.');
+      email?.focus();
       return;
     }
 
+    if (!/^09[0-9]{9}$/.test(mobileNumber)) {
+      setSubmitError(isFa ? 'شماره همراه ۱۱ رقمی را با ۰۹ وارد کنید.' : 'Enter an 11-digit mobile number starting with 09.');
+      mobile?.focus();
+      return;
+    }
+
+    submitting.current = true;
     setIsSubmitting(true);
-
-    // Complete Structured Payload across all 3 questionnaire steps
-    const fullBriefPayload = {
-      step1_services: {
-        selectedIds: selectedServices,
-        labels: selectedServices.map((id) => {
-          const item = SERVICE_OPTIONS.find((s) => s.id === id);
-          return isFa ? item?.titleFa : item?.titleEn;
+    setSubmitError('');
+    try {
+      const response = await fetch('/api/project-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          serviceIds: selectedServices,
+          scope: selectedTier,
+          timeline: timelineChosen ? selectedTimeline : null,
+          budget: budgetChosen ? selectedBudget : null,
+          name: name.value.trim(),
+          email: email.value.trim(),
+          mobileNumber,
+          message: userMessage.trim(),
         }),
-      },
-      step2_scopeAndBudget: {
-        ideaTierIndex: selectedTier,
-        ideaTierLabel: isFa ? SCOPE_LABELS.fa[selectedTier] : SCOPE_LABELS.en[selectedTier],
-        timelineTierIndex: selectedTimeline,
-        timelineTierLabel: isFa ? TIMELINE_LABELS.fa[selectedTimeline] : TIMELINE_LABELS.en[selectedTimeline],
-        budgetTierIndex: selectedBudget,
-        budgetTierLabel: isFa ? BUDGET_LABELS.fa[selectedBudget] : BUDGET_LABELS.en[selectedBudget],
-      },
-      step3_contactDetails: {
-        name: userName.trim(),
-        email: userEmail.trim(),
-        message: userMessage.trim(),
-      },
-      metadata: {
-        submittedAt: new Date().toISOString(),
-        language: currentLang,
-        source: 'Jirjirak Studio Questionnaire Wizard',
-      },
-    };
-
-    // Stored for developer reference and console log
-    setLastSubmittedData(fullBriefPayload);
-    console.log('[Jirjirak 3-Step Brief Ready for Backend Integration]:', fullBriefPayload);
-
-    // Mock API dispatch delay (Front-end ready for future backend endpoint)
-    setTimeout(() => {
-      setIsSubmitting(false);
+      });
+      if (response.status !== 201) {
+        const problem = await response.json().catch(() => null);
+        if (problem?.error === 'invalid_services') {
+          setSelectedServices([]);
+          setCategoryReload((value) => value + 1);
+          setStep1Error(true);
+          setDirection(-1);
+          setCurrentStep(1);
+          scrollToContactTop();
+          return;
+        }
+        throw new Error();
+      }
+      const receipt: { id?: string } = await response.json();
+      if (!receipt.id) throw new Error();
       setIsSubmitted(true);
-    }, 900);
+    } catch {
+      setSubmitError(isFa
+        ? 'ثبت درخواست انجام نشد. لطفاً دوباره تلاش کنید.'
+        : 'Your request could not be submitted. Please try again.');
+    } finally {
+      submitting.current = false;
+      setIsSubmitting(false);
+    }
   };
 
   const handleResetForm = () => {
     setIsSubmitted(false);
     setCurrentStep(1);
-    setSelectedServices(['web-design']);
+    setSelectedServices([]);
     setSelectedTier(1);
     setSelectedTimeline(1);
     setSelectedBudget(1);
     setUserName('');
     setUserEmail('');
+    setMobileNumber('');
     setUserMessage('');
-    setLastSubmittedData(null);
+    setSubmitError('');
+    setTimelineChosen(false);
+    setBudgetChosen(false);
     scrollToContactTop();
   };
 
@@ -465,6 +433,7 @@ export function ContactSection({
           <form
             id="contact-form-inputs"
             onSubmit={handleFormSubmit}
+            noValidate
             ref={formRef}
             className={`p-6 sm:p-8 lg:p-10 rounded-3xl border transition-all duration-500 relative overflow-hidden shadow-2xl ${
               isNight
@@ -530,21 +499,23 @@ export function ContactSection({
                     <span>
                       {isFa ? 'مقیاس:' : 'Scope:'}{' '}
                       <strong className="opacity-100">
-                        {isFa ? SCOPE_LABELS.fa[selectedTier] : SCOPE_LABELS.en[selectedTier]}
+                        {isFa ? PROJECT_TIERS[selectedTier].titleFa : PROJECT_TIERS[selectedTier].titleEn}
                       </strong>
                     </span>
                     <span>
                       {isFa ? 'زمان‌بندی:' : 'Timeline:'}{' '}
                       <strong className="opacity-100">
-                        {isFa
-                          ? TIMELINE_LABELS.fa[selectedTimeline]
-                          : TIMELINE_LABELS.en[selectedTimeline]}
+                        {timelineChosen
+                          ? TIMELINE_TIERS[selectedTimeline][isFa ? 'labelFa' : 'labelEn']
+                          : (isFa ? 'مشخص نشده' : 'Not specified')}
                       </strong>
                     </span>
                     <span>
                       {isFa ? 'بودجه:' : 'Budget:'}{' '}
                       <strong className="opacity-100">
-                        {isFa ? BUDGET_LABELS.fa[selectedBudget] : BUDGET_LABELS.en[selectedBudget]}
+                        {budgetChosen
+                          ? BUDGET_TIERS[selectedBudget][isFa ? 'labelFa' : 'labelEn']
+                          : (isFa ? 'مشخص نشده' : 'Not specified')}
                       </strong>
                     </span>
                   </div>
@@ -610,6 +581,9 @@ export function ContactSection({
 
                     {/* Services Cards Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
+                      {categoryState === 'loading' && <p role="status">{isFa ? 'در حال دریافت خدمات…' : 'Loading services…'}</p>}
+                      {categoryState === 'error' && <button type="button" onClick={() => { setCategoryState('loading'); setCategoryReload((value) => value + 1); }}>{isFa ? 'خطا در دریافت خدمات؛ تلاش دوباره' : 'Could not load services. Retry'}</button>}
+                      {categoryState === 'ready' && !SERVICE_OPTIONS.length && <p>{isFa ? 'فعلاً خدمتی برای انتخاب وجود ندارد.' : 'No services are currently available.'}</p>}
                       {SERVICE_OPTIONS.map((service) => {
                         const isSelected = selectedServices.includes(service.id);
                         return (
@@ -756,8 +730,8 @@ export function ContactSection({
                         initialTimeline={selectedTimeline}
                         initialBudget={selectedBudget}
                         onTierChange={setSelectedTier}
-                        onTimelineChange={setSelectedTimeline}
-                        onBudgetChange={setSelectedBudget}
+                        onTimelineChange={(value) => { setSelectedTimeline(value); setTimelineChosen(true); }}
+                        onBudgetChange={(value) => { setSelectedBudget(value); setBudgetChosen(true); }}
                       />
                     </div>
 
@@ -894,6 +868,8 @@ export function ContactSection({
                         </label>
                         <input
                           type="text"
+                          name="contactName"
+                          maxLength={160}
                           required
                           value={userName}
                           onChange={(e) => setUserName(e.target.value)}
@@ -915,7 +891,7 @@ export function ContactSection({
                           </span>
                         </label>
                         <input
-                          type="email"
+                          type="email" name="contactEmail" maxLength={254}
                           required
                           value={userEmail}
                           onChange={(e) => setUserEmail(e.target.value)}
@@ -929,6 +905,28 @@ export function ContactSection({
                       </div>
                     </div>
 
+                    <label className="mb-6 flex flex-col gap-1.5">
+                      <span className="flex items-center justify-between text-xs font-bold uppercase tracking-widest">
+                        <span>{isFa ? 'شماره همراه' : 'Mobile number'}</span>
+                        <span className="text-[10px] font-medium opacity-60">{isFa ? '(الزامی)' : '(Required)'}</span>
+                      </span>
+                      <input
+                        type="tel" name="contactMobile" inputMode="numeric" autoComplete="tel-national"
+                        dir="ltr" required value={mobileNumber} placeholder="09122942816"
+                        onChange={(event) => {
+                          const digits = event.target.value.trim().replace(/[۰-۹٠-٩]/g, (digit) =>
+                            String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06f0 : 0x0660)));
+                          const local = digits.replace(/^(?:\+98|0098|98)(?=9)/, '0');
+                          if (/^(?:0[0-9]{0,10})?$/.test(local)) setMobileNumber(local);
+                        }}
+                          className={`w-full px-4 py-3 border rounded-xl text-sm focus:outline-none transition-colors ${
+                            isNight
+                              ? 'bg-brand-surface border-white/10 text-white placeholder-neutral-500 focus:border-[#fff083]'
+                              : 'bg-gray-50 border-gray-200 text-brand-dark placeholder-neutral-400 focus:border-[#8f6b00]'
+                          }`}
+                      />
+                    </label>
+
                     {/* Message Textarea */}
                     <div className="flex flex-col gap-1.5 mb-8">
                       <label className="text-xs font-bold uppercase tracking-widest flex items-center justify-between">
@@ -937,7 +935,7 @@ export function ContactSection({
                           {isFa ? '(اختیاری اما راهگشا)' : '(Optional)'}
                         </span>
                       </label>
-                      <textarea
+                      <textarea maxLength={4000}
                         value={userMessage}
                         onChange={(e) => setUserMessage(e.target.value)}
                         placeholder={t.contact.placeholder}
@@ -973,6 +971,7 @@ export function ContactSection({
                         <span>{isFa ? 'مرحله قبل (مقیاس و بودجه)' : 'Back to Scale'}</span>
                       </button>
 
+                      {submitError && <p role="alert">{submitError}</p>}
                       <button
                         type="submit"
                         disabled={isSubmitting}

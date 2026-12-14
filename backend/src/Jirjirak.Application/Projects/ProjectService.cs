@@ -1,29 +1,30 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
 using Jirjirak.Domain.Entities;
+using Jirjirak.Application.Persistence;
 namespace Jirjirak.Application.Projects;
 
-public sealed class ProjectService(IUnitOfWork uow) : IProjectService
+public sealed class ProjectService(IProjectRepository repository, IUnitOfWork unitOfWork) : IProjectService
 {
     public async Task<IReadOnlyList<ProjectDto>> ListAsync(bool publishedOnly,CancellationToken ct) =>
-        (await uow.Projects.ListAsync(publishedOnly,ct)).Select(ProjectDto.From).ToList();
+        (await repository.ListAsync(publishedOnly,ct)).Select(ProjectDto.From).ToList();
     public async Task<ProjectDto> CreateAsync(ProjectUpsertRequest r,CancellationToken ct)
     {
         var v=Validate(r);
-        if(await uow.Projects.SlugExistsAsync(v.Slug,null,ct)) throw new ValidationException("این شناسه‌ی آدرس قبلاً استفاده شده است.");
-        var p=Project.Create(v); uow.Projects.Add(p); await uow.SaveChangesAsync(ct); return ProjectDto.From(p);
+        if(await repository.SlugExistsAsync(v.Slug,null,ct)) throw new ValidationException("این شناسه‌ی آدرس قبلاً استفاده شده است.");
+        var p=Project.Create(v); repository.Add(p); await unitOfWork.SaveChangesAsync(ct); return ProjectDto.From(p);
     }
     public async Task<ProjectDto?> UpdateAsync(Guid id,ProjectUpsertRequest r,CancellationToken ct)
     {
-        var p=await uow.Projects.FindAsync(id,ct); if(p is null)return null;
+        var p=await repository.FindAsync(id,ct); if(p is null)return null;
         var v=Validate(r);
-        if(await uow.Projects.SlugExistsAsync(v.Slug,id,ct)) throw new ValidationException("این شناسه‌ی آدرس قبلاً استفاده شده است.");
-        p.Update(v); await uow.SaveChangesAsync(ct); return ProjectDto.From(p);
+        if(await repository.SlugExistsAsync(v.Slug,id,ct)) throw new ValidationException("این شناسه‌ی آدرس قبلاً استفاده شده است.");
+        p.Update(v); await unitOfWork.SaveChangesAsync(ct); return ProjectDto.From(p);
     }
     public async Task<bool> DeleteAsync(Guid id,CancellationToken ct)
     {
-        var p=await uow.Projects.FindAsync(id,ct); if(p is null)return false;
-        uow.Projects.Remove(p); await uow.SaveChangesAsync(ct); return true;
+        var p=await repository.FindAsync(id,ct); if(p is null)return false;
+        repository.Remove(p); await unitOfWork.SaveChangesAsync(ct); return true;
     }
     private static ProjectValues Validate(ProjectUpsertRequest r)
     {

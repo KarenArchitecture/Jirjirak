@@ -1,3 +1,4 @@
+using Jirjirak.Application.Uploads;
 using Jirjirak.Api.Filters;
 using Microsoft.AspNetCore.Mvc;
 
@@ -6,7 +7,7 @@ namespace Jirjirak.Api.Controllers;
 [ApiController]
 [Route("api/admin/uploads")]
 [ServiceFilter(typeof(AdminApiKeyFilter))]
-public sealed class AdminUploadsController(IWebHostEnvironment environment) : ControllerBase
+public sealed class AdminUploadsController(IProjectImageStorage storage) : ControllerBase
 {
     private const long MaxImageSize = 10 * 1024 * 1024;
 
@@ -44,16 +45,7 @@ public sealed class AdminUploadsController(IWebHostEnvironment environment) : Co
         }
 
         source.Position = 0;
-        var fileName = $"{Guid.NewGuid():N}{extension}";
-        var uploadDirectory = Path.Combine(environment.WebRootPath!, "uploads", "projects");
-        Directory.CreateDirectory(uploadDirectory);
-
-        var destinationPath = Path.Combine(uploadDirectory, fileName);
-        await using (var destination = System.IO.File.Create(destinationPath))
-        {
-            await source.CopyToAsync(destination, cancellationToken);
-        }
-
-        return Ok(new { url = $"/uploads/projects/{fileName}" });
+        var url = await storage.StoreAsync(source, extension, cancellationToken);
+        return Ok(new { url });
     }
 }

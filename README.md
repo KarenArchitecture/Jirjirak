@@ -115,25 +115,18 @@ Dependency direction:
 - `Infrastructure`: EF Core, Npgsql and external implementations; references Application and Domain.
 - `Api`: HTTP entry point and dependency composition.
 
-The initial `AppDbContext` is intentionally empty. No business entities, tables, migrations, authentication, CMS or contact workflow have been introduced in this infrastructure-only step.
+Domain entities live under `Jirjirak.Domain/Entities`. The Application layer owns repository contracts and use cases. Infrastructure implements those contracts under `Persistence/Repositories`, with EF mappings under `Persistence/Configurations`. API controllers validate HTTP inputs and delegate to Application services.
 
 ## Database
 
 PostgreSQL 17 runs as an official Docker image. Its data is stored in the named `postgres_data` volume and survives normal `docker compose down`.
 
-The API uses EF Core `EnsureCreatedAsync()` to create the schema when the database is empty. This is a simple development bootstrap; it does not apply incremental schema changes. Since this project intentionally has no migration files, when the model changes during development, recreate the local database volume if needed:
-
-```powershell
-docker compose down -v
-docker compose up --build -d
-```
-
-This removes local database data.
+There is one EF Core context, `Jirjirak.Infrastructure/Persistence/AppDbContext.cs`. It maps `projects`, `ServiceCategories`, `ProjectRequests`, and `ProjectRequestServices` in the same database. At startup, Infrastructure applies the additive SQL scripts under `Persistence/Schema` in a single transaction. The scripts provision empty databases and retain existing rows, including customized service categories. They also add the nullable mobile column to older databases. This branch uses SQL for schema changes, so changes to EF mappings that affect storage need a corresponding schema update.
 
 To connect from a local database client during development:
 
 - Host: `localhost`
-- Port: value of `POSTGRES_PORT` (default `5432`)
+- Port: value of `POSTGRES_PORT` (default `14003`)
 - Database: value of `POSTGRES_DB` (default `jirjirak`)
 - Username: value of `POSTGRES_USER` (default `jirjirak`)
 - Password: value of `POSTGRES_PASSWORD` in `.env`
