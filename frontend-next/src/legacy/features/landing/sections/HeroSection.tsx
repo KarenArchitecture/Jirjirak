@@ -7,6 +7,7 @@ import { useTranslation } from '../../../i18n/translations';
 import { ArchitecturalClouds } from '../components/ArchitecturalClouds';
 import { StudioTitleRenderer } from '../components/StudioTitleSystem';
 import { HeroDepartmentShowcase } from '../components/HeroDepartmentShowcase';
+import { observeAnimationVisibility } from '../../../hooks/observeAnimationVisibility';
 
 // 32 Static GPU-Composited Firefly Positions & Timings - Slow, graceful, elegant night drift (0% CPU)
 const FIREFLY_CONFIGS = [
@@ -168,23 +169,42 @@ const HeroServiceRotator = React.memo(function HeroServiceRotator({
 
   const [activeServiceIndex, setActiveServiceIndex] = useState(0);
   const [isServiceVisible, setIsServiceVisible] = useState(true);
+  const rotatorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const element = rotatorRef.current;
+    if (!element) return;
+    let interval: ReturnType<typeof setInterval> | undefined;
     let timeout: ReturnType<typeof setTimeout> | undefined;
-    const interval = setInterval(() => {
-      setIsServiceVisible(false);
-      timeout = setTimeout(() => {
-        setActiveServiceIndex((prev) => (prev + 1) % servicesList.length);
+    const stop = () => {
+      clearInterval(interval);
+      clearTimeout(timeout);
+      interval = undefined;
+      timeout = undefined;
+    };
+    const disconnect = observeAnimationVisibility(element, active => {
+      stop();
+      if (!active) {
+        // If a fade was interrupted, retain the current service visibly.
         setIsServiceVisible(true);
-      }, 250);
-    }, 2400);
-    return () => { clearInterval(interval); clearTimeout(timeout); };
+        return;
+      }
+      interval = setInterval(() => {
+        setIsServiceVisible(false);
+        timeout = setTimeout(() => {
+          timeout = undefined;
+          setActiveServiceIndex(prev => (prev + 1) % servicesList.length);
+          setIsServiceVisible(true);
+        }, 250);
+      }, 2400);
+    });
+    return () => { disconnect(); stop(); };
   }, [servicesList.length]);
 
   const currentService = servicesList[activeServiceIndex];
 
   return (
-    <div className="relative h-11 sm:h-14 flex items-center justify-center overflow-visible max-w-xl mx-auto mb-10 sm:mb-12 select-none">
+    <div ref={rotatorRef} className="relative h-11 sm:h-14 flex items-center justify-center overflow-visible max-w-xl mx-auto mb-10 sm:mb-12 select-none">
       <div 
         className="absolute -inset-x-8 -inset-y-3 rounded-full pointer-events-none transition-opacity duration-700 opacity-70"
         style={{
