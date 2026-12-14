@@ -36,10 +36,11 @@ export default function JournalDetail({ slug }: { slug: string }) {
 
   // Calculate reading progress & active heading
   useEffect(() => {
-    let ticking = false;
+    let frame: number | null = null;
     const handleScroll = () => {
-      if (!ticking) {
-        requestAnimationFrame(() => {
+      if (frame === null) {
+        frame = requestAnimationFrame(() => {
+          frame = null;
           const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
           if (totalHeight > 0) {
             const currentProgress = (window.scrollY / totalHeight) * 100;
@@ -47,14 +48,13 @@ export default function JournalDetail({ slug }: { slug: string }) {
           }
 
           // Check headings
-          const headingElements = article.headings.map((h) => document.getElementById(h.id)).filter(Boolean);
+          const headingElements = article.headings.map((h) => document.getElementById(h.id));
           for (let i = headingElements.length - 1; i >= 0; i--) {
             const el = headingElements[i];
             if (el) {
               const rect = el.getBoundingClientRect();
               if (rect.top <= 180) {
                 setActiveHeadingId(article.headings[i].id);
-                ticking = false;
                 return;
               }
             }
@@ -62,15 +62,16 @@ export default function JournalDetail({ slug }: { slug: string }) {
           if (headingElements.length > 0 && window.scrollY < 250) {
             setActiveHeadingId('');
           }
-          ticking = false;
         });
-        ticking = true;
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
   }, [article]);
 
   // Copy link handler

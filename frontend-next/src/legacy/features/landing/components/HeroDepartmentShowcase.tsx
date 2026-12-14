@@ -184,29 +184,40 @@ export function HeroDepartmentShowcase({
   const requestedImage = activeDept?.image ?? DEFAULT_STUDIO_IMAGE;
 
   useEffect(() => {
-    if (requestedImage === displayedImage) return;
-
     setIncomingImage(null);
     setIsImageFading(false);
+    if (requestedImage === displayedImage) return;
+
     let cancelled = false;
+    let frame: number | null = null;
+    const startFade = (image: string) => {
+      if (cancelled) return;
+      setIncomingImage(image);
+      // Preserve the original two-frame paint delay and CSS fade timing.
+      frame = requestAnimationFrame(() => {
+        if (cancelled) return;
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          if (!cancelled) setIsImageFading(true);
+        });
+      });
+    };
     const nextImage = new Image();
     nextImage.onload = () => {
       if (cancelled) return;
-      setIncomingImage(requestedImage);
-      // Let the transparent incoming layer paint once before changing opacity.
-      // Without the second frame, cached images can appear immediately and then
-      // restart the transition on the next state update.
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (!cancelled) setIsImageFading(true); }));
+      startFade(requestedImage);
     };
     nextImage.onerror = () => {
-      if (cancelled || requestedImage === DEFAULT_STUDIO_IMAGE) return;
-      setIncomingImage(DEFAULT_STUDIO_IMAGE);
-      requestAnimationFrame(() => requestAnimationFrame(() => { if (!cancelled) setIsImageFading(true); }));
+      if (cancelled || requestedImage === DEFAULT_STUDIO_IMAGE || displayedImage === DEFAULT_STUDIO_IMAGE) return;
+      startFade(DEFAULT_STUDIO_IMAGE);
     };
     nextImage.src = requestedImage;
 
     return () => {
       cancelled = true;
+      if (frame !== null) cancelAnimationFrame(frame);
+      nextImage.onload = null;
+      nextImage.onerror = null;
     };
   }, [requestedImage, displayedImage]);
 

@@ -37,7 +37,7 @@ export function VintageJazzCapsule() {
   });
 
   useEffect(() => {
-    return scrollYProgress.on('change', (latest) => {
+    const unsubscribe = scrollYProgress.on('change', (latest) => {
       const scrolledPastTop = latest > 0.012;
 
       if (scrolledPastTop) {
@@ -51,16 +51,28 @@ export function VintageJazzCapsule() {
         }
 
         hideTimeoutRef.current = setTimeout(() => {
+          hideTimeoutRef.current = null;
           isVisibleRef.current = false;
           setIsVisible(false);
         }, 1300);
       } else {
+        if (hideTimeoutRef.current !== null) {
+          clearTimeout(hideTimeoutRef.current);
+          hideTimeoutRef.current = null;
+        }
         if (isVisibleRef.current) {
           isVisibleRef.current = false;
           setIsVisible(false);
         }
       }
     });
+    return () => {
+      unsubscribe();
+      if (hideTimeoutRef.current !== null) {
+        clearTimeout(hideTimeoutRef.current);
+        hideTimeoutRef.current = null;
+      }
+    };
   }, [scrollYProgress]);
 
   const scrollToTop = () => {
