@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, type LinkProps } from 'react-router-dom';
 import { useGlobalStore } from '../stores/globalStore';
 import { JOURNAL_ARTICLES, type JournalArticle } from '../features/journal/data/journalData';
 
@@ -18,12 +18,17 @@ export default function JournalDetail() {
 
 type PreviewFields = { coverAlt: string; dateIso: string; authorBio: string; authorBadge: string };
 
+function PreviewLink({ children, className }: LinkProps) {
+  return <span className={className} aria-disabled="true">{children}</span>;
+}
+
 export function JournalArticleView({ article, isFa, preview }: {
   article: JournalArticle;
   isFa: boolean;
   preview?: PreviewFields;
 }) {
   const articleRef = useRef<HTMLElement>(null);
+  const NavigationLink = preview ? PreviewLink : Link;
   // Index and Next/Prev
   const articleIndex = useMemo(() => {
     return JOURNAL_ARTICLES.findIndex((a) => a.slug === article.slug);
@@ -48,11 +53,10 @@ export function JournalArticleView({ article, isFa, preview }: {
       if (frame === null) {
         frame = requestAnimationFrame(() => {
           frame = null;
-          const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-          if (totalHeight > 0) {
-            const currentProgress = (window.scrollY / totalHeight) * 100;
-            setScrollProgress(Math.min(100, Math.max(0, currentProgress)));
-          }
+          const rect = preview ? articleRef.current?.getBoundingClientRect() : undefined;
+          const totalHeight = (rect ? rect.height : document.documentElement.scrollHeight) - window.innerHeight;
+          const currentProgress = totalHeight > 0 ? ((rect ? -rect.top : window.scrollY) / totalHeight) * 100 : 0;
+          setScrollProgress(Math.min(100, Math.max(0, currentProgress)));
 
           // Check headings
           const headingElements = article.headings.map((h) => ({ id: h.id, el: document.getElementById(h.id) }));
@@ -66,7 +70,7 @@ export function JournalArticleView({ article, isFa, preview }: {
               }
             }
           }
-          if (headingElements.length > 0 && window.scrollY < 250) {
+          if (preview || (headingElements.length > 0 && window.scrollY < 250)) {
             setActiveHeadingId('');
           }
         });
@@ -79,7 +83,7 @@ export function JournalArticleView({ article, isFa, preview }: {
       window.removeEventListener('scroll', handleScroll);
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [article]);
+  }, [article, preview]);
 
   // Copy link handler
   const handleCopyLink = () => {
@@ -110,14 +114,6 @@ export function JournalArticleView({ article, isFa, preview }: {
   return (
     <article ref={articleRef} dir={preview ? (isFa ? 'rtl' : 'ltr') : undefined}
       lang={preview ? (isFa ? 'fa' : 'en') : undefined}
-      onClickCapture={preview ? (event) => {
-        const target = event.target as Element;
-        const anchor = target.closest('a');
-        if (anchor && !anchor.getAttribute('href')?.startsWith('#')) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      } : undefined}
       className="min-h-screen w-full bg-brand-dark text-brand-light transition-colors duration-700">
       
       {/* 1. Viewport Top Reading Progress Bar */}
@@ -142,19 +138,19 @@ export function JournalArticleView({ article, isFa, preview }: {
             <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-b border-white/10">
               {/* Breadcrumb */}
               <div className="flex items-center gap-2.5 text-xs font-mono">
-                <Link 
+                <NavigationLink 
                   to="/" 
                   className="text-neutral-400 hover:text-white transition-colors hover:underline"
                 >
                   {isFa ? 'صفحه اصلی' : 'Home'}
-                </Link>
+                </NavigationLink>
                 <span className="opacity-30">/</span>
-                <Link 
+                <NavigationLink 
                   to="/journal" 
                   className="text-neutral-400 hover:text-white transition-colors hover:underline"
                 >
                   {isFa ? 'دفترچه تجربیات' : 'Journal'}
-                </Link>
+                </NavigationLink>
                 <span className="opacity-30">/</span>
                 <span className="px-2.5 py-0.5 rounded font-bold uppercase tracking-wider bg-white/10 text-brand-yellow border border-white/10">
                   {categoryLabel}
@@ -567,17 +563,17 @@ export function JournalArticleView({ article, isFa, preview }: {
             <h3 className="text-xs font-mono uppercase tracking-widest text-brand-gray">
               {preview ? (isFa ? 'نمونه پیشنهاد مطالعه' : 'Sample reading recommendations') : (isFa ? 'ادامه مطالعه در مجله' : 'Continue Reading')}
             </h3>
-            <Link 
+            <NavigationLink 
               to="/journal" 
               className="text-xs font-mono font-semibold text-brand-yellow hover:underline transition-colors"
             >
               {isFa ? '← بازگشت به تمام یادداشت‌ها' : '← Back to all notes'}
-            </Link>
+            </NavigationLink>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Prev Article */}
-            <Link
+            <NavigationLink
               to={`/journal/${prevArticle.slug}`}
               className="group p-6 rounded-2xl border border-white/10 bg-brand-surface/40 hover:border-brand-yellow/50 hover:bg-brand-surface transition-all flex items-center gap-5 shadow-lg"
             >
@@ -596,10 +592,10 @@ export function JournalArticleView({ article, isFa, preview }: {
                   {isFa ? prevArticle.titleFa : prevArticle.titleEn}
                 </h4>
               </div>
-            </Link>
+            </NavigationLink>
 
             {/* Next Article */}
-            <Link
+            <NavigationLink
               to={`/journal/${nextArticle.slug}`}
               className="group p-6 rounded-2xl border border-white/10 bg-brand-surface/40 hover:border-brand-yellow/50 hover:bg-brand-surface transition-all flex items-center gap-5 shadow-lg"
             >
@@ -618,7 +614,7 @@ export function JournalArticleView({ article, isFa, preview }: {
                 decoding="async"
                 className="w-20 h-20 rounded-xl object-cover shrink-0 border border-white/10 group-hover:scale-105 transition-transform"
               />
-            </Link>
+            </NavigationLink>
           </div>
         </div>
       </footer>
