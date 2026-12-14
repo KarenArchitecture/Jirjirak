@@ -1,0 +1,10 @@
+# Performance checkpoint 4 — scroll processing
+
+Base: ff6260789f93405009cf9e4d8989063549b62f73.
+
+- Header: a stable Lenis callback and shared native fallback logic. Refs guard state setters, so unchanged scroll/visibility/active section values no longer enqueue React updates. Mouse-at-top reveal uses the same visibility guard. Original per-event thresholds (50/160/14 Lenis, 45/140/8 native), observer configuration, animation settings, navigation and suppression behavior are retained. No throttling of Lenis or changes to its physics.
+- Journal detail: a local progress store with useSyncExternalStore isolates continuous progress updates in the existing two indicators, instead of rerendering all article content on each changed percentage. Initial server snapshot remains zero. Active heading only updates on a change; reverse lookup stops at the first match, reads layout before state notifications and reuses scrollY. Resize, font size and focus mode changes request a fresh calculation; progress resets to zero if the page has no scrollable height. Original heading threshold and progress bar markup, width, colors and transition duration are unchanged.
+- No backend, data, SEO, dependency, asset or deployment modifications. No changes to scroll speed, project expansion or global animation settings.
+
+## Local validation
+Rebuild the preview and run existing preview, SEO and structured data checks. Compare header hide/show while scrolling in both directions and returning to top; verify mouse-at-top reveal, mobile menu, active navigation, filter suppression and section links. On article pages in both locales, compare progress bars, rounded percentage, TOC highlighting, heading jumps, font size and focus mode, resizing and navigation. Use React DevTools Profiler to confirm continuous progress changes no longer render the article parent; compare Chrome traces under equivalent conditions. No local compilation, browser verification or measured FPS improvement has been obtained in the editing environment.

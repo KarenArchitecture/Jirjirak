@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from '../../navigation';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLenis } from 'lenis/react';
@@ -24,6 +24,14 @@ export function Header() {
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
 
   const lastScrollY = useRef(0);
+  const scrolledRef = useRef(false);
+  const visibleRef = useRef(true);
+  const activeSectionRef = useRef('hero');
+  const updateVisibility = useCallback((next: boolean) => {
+    if (visibleRef.current === next) return;
+    visibleRef.current = next;
+    setIsVisible(next);
+  }, []);
   const currentLang = useGlobalStore((state) => state.currentLang);
   const isNight = useGlobalStore((state) => state.isNight);
   const t = useTranslation()(currentLang);
@@ -56,49 +64,40 @@ export function Header() {
     }
   };
 
-  // 1. Direct Lenis Integration for 120fps Synchronized Scroll Header State with Hysteresis
-  useLenis((lenisInstance) => {
-    const currentScrollY = lenisInstance.scroll;
+  // Keep the original per-event thresholds and hysteresis; only enqueue
+  // React updates when the actual header state changes.
+  const updateScrollState = useCallback((currentScrollY: number, smooth: boolean) => {
     const diff = currentScrollY - lastScrollY.current;
-
-    const nextScrolled = currentScrollY > 50;
-    setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-
-    if (currentScrollY <= 50) {
-      setIsVisible((prev) => (!prev ? true : prev));
-    } else if (diff > 14 && currentScrollY > 160) {
-      setIsVisible((prev) => (prev ? false : prev));
-    } else if (diff < -14) {
-      setIsVisible((prev) => (!prev ? true : prev));
+    const top = smooth ? 50 : 45;
+    const hideAfter = smooth ? 160 : 140;
+    const directionThreshold = smooth ? 14 : 8;
+    const nextScrolled = currentScrollY > top;
+    if (scrolledRef.current !== nextScrolled) {
+      scrolledRef.current = nextScrolled;
+      setIsScrolled(nextScrolled);
     }
-
+    if (currentScrollY <= top) {
+      updateVisibility(true);
+    } else if (diff > directionThreshold && currentScrollY > hideAfter) {
+      updateVisibility(false);
+    } else if (diff < -directionThreshold) {
+      updateVisibility(true);
+    }
     lastScrollY.current = currentScrollY;
-  });
+  }, [updateVisibility]);
 
-  // Passive Fallback for non-Lenis scroll environments
+  const handleLenisScroll = useCallback((instance: {scroll: number}) => {
+    updateScrollState(instance.scroll, true);
+  }, [updateScrollState]);
+  useLenis(handleLenisScroll);
+
+  // Passive fallback for environments without Lenis.
   useEffect(() => {
     if (lenis) return;
-    const handleScroll = () => {
-      const currentScrollY = window.scrollY;
-      const diff = currentScrollY - lastScrollY.current;
-
-      const nextScrolled = currentScrollY > 45;
-      setIsScrolled((prev) => (prev !== nextScrolled ? nextScrolled : prev));
-
-      if (currentScrollY <= 45) {
-        setIsVisible((prev) => (!prev ? true : prev));
-      } else if (diff > 8 && currentScrollY > 140) {
-        setIsVisible((prev) => (prev ? false : prev));
-      } else if (diff < -8) {
-        setIsVisible((prev) => (!prev ? true : prev));
-      }
-
-      lastScrollY.current = currentScrollY;
-    };
-
+    const handleScroll = () => updateScrollState(window.scrollY, false);
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
-  }, [lenis]);
+  }, [lenis, updateScrollState]);
 
   // Active section tracking via zero-cost IntersectionObserver (guarded state update)
   useEffect(() => {
@@ -106,8 +105,9 @@ export function Header() {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting) {
-            setActiveSectionId((prev) => (prev === entry.target.id ? prev : entry.target.id));
+          if (entry.isIntersecting && activeSectionRef.current !== entry.target.id) {
+            activeSectionRef.current = entry.target.id;
+            setActiveSectionId(entry.target.id);
           }
         }
       },
@@ -143,12 +143,12 @@ export function Header() {
         if (target instanceof Element && target.closest('[data-suppress-header="true"]')) {
           return;
         }
-        setIsVisible(true);
+        updateVisibility(true);
       }
     };
     window.addEventListener('mousemove', handleMouseMove, { passive: true });
     return () => window.removeEventListener('mousemove', handleMouseMove);
-  }, []);
+  }, [updateVisibility]);
 
   // Animation variants for mobile drawer
   const menuVariants = {

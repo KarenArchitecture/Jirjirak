@@ -1,12 +1,60 @@
 "use client";
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useSyncExternalStore, useRef } from 'react';
 import { Link } from '../navigation';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../i18n/translations';
 import { JOURNAL_ARTICLES } from '../features/journal/data/journalData';
 
+// A per-article store keeps high-frequency progress updates local to the two
+// progress indicators instead of re-rendering the entire article and sidebar.
+function createReadingProgress() {
+  let value = 0;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => value,
+    getServerSnapshot: () => 0,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    set: (next: number) => {
+      if (value === next) return;
+      value = next;
+      listeners.forEach(listener => listener());
+    },
+  };
+}
+type ReadingProgress = ReturnType<typeof createReadingProgress>;
+
+function TopReadingProgress({ progress }: { progress: ReadingProgress }) {
+  const scrollProgress = useSyncExternalStore(progress.subscribe, progress.getSnapshot, progress.getServerSnapshot);
+  return (
+    <div className="fixed top-0 left-0 right-0 h-1 z-50 pointer-events-none bg-black/40" aria-hidden="true">
+      <div
+        className="h-full transition-all duration-150 ease-out bg-gradient-to-r from-brand-yellow to-amber-400 shadow-[0_0_10px_rgba(255,240,131,0.8)]"
+        style={{ width: `${scrollProgress}%` }}
+      />
+    </div>
+  );
+}
+
+function SidebarReadingProgress({ progress, isFa }: { progress: ReadingProgress; isFa: boolean }) {
+  const scrollProgress = useSyncExternalStore(progress.subscribe, progress.getSnapshot, progress.getServerSnapshot);
+  return (
+    <div className="mt-8 pt-6 border-t border-neutral-100">
+      <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 mb-2">
+        <span>{isFa ? 'پیشرفت مطالعه' : 'Progress'}</span>
+        <span className="font-bold text-neutral-800">{Math.round(scrollProgress)}%</span>
+      </div>
+      <div className="w-full h-1.5 rounded-full bg-neutral-200 overflow-hidden">
+        <div className="h-full bg-[#8f6b00]" style={{ width: `${scrollProgress}%` }} />
+      </div>
+    </div>
+  );
+}
+
 export default function JournalDetail({ slug }: { slug: string }) {
-  const { currentLang } = useGlobalStore();
+  const currentLang = useGlobalStore(state => state.currentLang);
   const isFa = currentLang === 'FA';
   const t = useTranslation()(currentLang);
 
@@ -24,8 +72,9 @@ export default function JournalDetail({ slug }: { slug: string }) {
   const nextArticle = articleIndex < JOURNAL_ARTICLES.length - 1 ? JOURNAL_ARTICLES[articleIndex + 1] : JOURNAL_ARTICLES[0];
 
   // Reading Progress State
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [progress] = useState(createReadingProgress);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
+  const activeHeadingRef = useRef('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [shareUrl, setShareUrl] = useState('');
   useEffect(() => { setShareUrl(window.location.href); }, [slug, currentLang]);
@@ -41,38 +90,46 @@ export default function JournalDetail({ slug }: { slug: string }) {
       if (frame === null) {
         frame = requestAnimationFrame(() => {
           frame = null;
+          const scrollY = window.scrollY;
           const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-          if (totalHeight > 0) {
-            const currentProgress = (window.scrollY / totalHeight) * 100;
-            setScrollProgress(Math.min(100, Math.max(0, currentProgress)));
-          }
+          const nextProgress = totalHeight > 0
+            ? Math.min(100, Math.max(0, (scrollY / totalHeight) * 100))
+            : 0;
 
-          // Check headings
-          const headingElements = article.headings.map((h) => document.getElementById(h.id));
-          for (let i = headingElements.length - 1; i >= 0; i--) {
-            const el = headingElements[i];
-            if (el) {
-              const rect = el.getBoundingClientRect();
-              if (rect.top <= 180) {
-                setActiveHeadingId(article.headings[i].id);
-                return;
-              }
+          // Read layout before notifying React subscribers. Look up headings
+          // from the end and stop as soon as the active heading is found.
+          let nextHeading = activeHeadingRef.current;
+          let found = false;
+          for (let i = article.headings.length - 1; i >= 0; i--) {
+            const heading = article.headings[i];
+            const el = document.getElementById(heading.id);
+            if (el && el.getBoundingClientRect().top <= 180) {
+              nextHeading = heading.id;
+              found = true;
+              break;
             }
           }
-          if (headingElements.length > 0 && window.scrollY < 250) {
-            setActiveHeadingId('');
+          if (!found && article.headings.length > 0 && scrollY < 250) {
+            nextHeading = '';
+          }
+          progress.set(nextProgress);
+          if (nextHeading !== activeHeadingRef.current) {
+            activeHeadingRef.current = nextHeading;
+            setActiveHeadingId(nextHeading);
           }
         });
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
     handleScroll();
     return () => {
       window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
       if (frame !== null) cancelAnimationFrame(frame);
     };
-  }, [article]);
+  }, [article, progress, fontSizeOffset, focusMode]);
 
   // Copy link handler
   const handleCopyLink = () => {
@@ -103,15 +160,7 @@ export default function JournalDetail({ slug }: { slug: string }) {
     <article className="min-h-screen w-full bg-brand-dark text-brand-light transition-colors duration-700">
       
       {/* 1. Viewport Top Reading Progress Bar */}
-      <div 
-        className="fixed top-0 left-0 right-0 h-1 z-50 pointer-events-none bg-black/40"
-        aria-hidden="true"
-      >
-        <div 
-          className="h-full transition-all duration-150 ease-out bg-gradient-to-r from-brand-yellow to-amber-400 shadow-[0_0_10px_rgba(255,240,131,0.8)]"
-          style={{ width: `${scrollProgress}%` }}
-        />
-      </div>
+      <TopReadingProgress progress={progress} />
 
       {/* =========================================================================
           HERO & HEADER (Deep Cinematic Dark)
@@ -364,18 +413,7 @@ export default function JournalDetail({ slug }: { slug: string }) {
                 </nav>
 
                 {/* Reading Status Pill */}
-                <div className="mt-8 pt-6 border-t border-neutral-100">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 mb-2">
-                    <span>{isFa ? 'پیشرفت مطالعه' : 'Progress'}</span>
-                    <span className="font-bold text-neutral-800">{Math.round(scrollProgress)}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-neutral-200 overflow-hidden">
-                    <div 
-                      className="h-full bg-[#8f6b00]"
-                      style={{ width: `${scrollProgress}%` }}
-                    />
-                  </div>
-                </div>
+                <SidebarReadingProgress progress={progress} isFa={isFa} />
               </div>
             </aside>
           )}
