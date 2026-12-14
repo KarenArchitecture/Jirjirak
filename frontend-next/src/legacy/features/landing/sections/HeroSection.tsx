@@ -9,7 +9,7 @@ import { StudioTitleRenderer } from '../components/StudioTitleSystem';
 import { HeroDepartmentShowcase } from '../components/HeroDepartmentShowcase';
 import { observeAnimationVisibility } from '../../../hooks/observeAnimationVisibility';
 
-// 32 Static GPU-Composited Firefly Positions & Timings - Slow, graceful, elegant night drift (0% CPU)
+// 32 static firefly positions and timings; transform/opacity animations are compositor-friendly.
 const FIREFLY_CONFIGS = [
   { left: '10%', top: '16%', anim: 'fireflyFloatA', dur: '22s', delay: '0s', size: 4 },
   { left: '16%', top: '42%', anim: 'fireflyFloatD', dur: '26s', delay: '3.5s', size: 3.5 },
@@ -288,7 +288,7 @@ export function HeroSection() {
         />
       </div>
 
-      {/* Fireflies Background (Night Mode ONLY - pure GPU compositor animation, 0% JS CPU) */}
+      {/* Fireflies Background (Night Mode ONLY - CSS transform/opacity animation) */}
       {isNight && (
         <div className="absolute inset-0 pointer-events-none z-0 overflow-hidden" aria-hidden="true">
           {FIREFLY_CONFIGS.map((f, i) => (

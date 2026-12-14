@@ -29,6 +29,8 @@ export const ArchitecturalClouds: React.FC = () => {
   const cloudsRef = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
     let isVisible = true;
     let disposed = false;
     // Keep one live tween per cloud. Recursive drifts must not retain completed
@@ -110,8 +112,10 @@ export const ArchitecturalClouds: React.FC = () => {
 
     const syncPlayback = () => {
       if (disposed) return;
+      const playing = canAnimate();
+      container.dataset.cloudsPaused = String(!playing);
       activeTweens.forEach(tween => {
-        if (canAnimate()) tween.resume();
+        if (playing) tween.resume();
         else tween.pause();
       });
     };
@@ -123,9 +127,7 @@ export const ArchitecturalClouds: React.FC = () => {
       { threshold: 0.05 }
     );
 
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
+    observer.observe(container);
 
     document.addEventListener('visibilitychange', syncPlayback);
     syncPlayback();
@@ -134,6 +136,7 @@ export const ArchitecturalClouds: React.FC = () => {
       disposed = true;
       observer.disconnect();
       document.removeEventListener('visibilitychange', syncPlayback);
+      delete container.dataset.cloudsPaused;
       activeTweens.forEach(tween => tween.kill());
       activeTweens.clear();
       // These cloud wrappers have no authored inline transform or opacity.
@@ -151,6 +154,7 @@ export const ArchitecturalClouds: React.FC = () => {
         <div
           key={`contour-cloud-${i}`}
           ref={(el) => { cloudsRef.current[i] = el; }}
+          data-architectural-cloud
           className="absolute top-0 left-0 will-change-transform"
         >
           <ContourCloudSvg index={i} />
