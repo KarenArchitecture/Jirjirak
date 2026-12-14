@@ -13,7 +13,9 @@ interface AboutSectionProps {
 export function AboutSection({ variant = 'landing' }: AboutSectionProps) {
   const containerRef = useRef<HTMLElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const { currentLang, isNight, landingLayoutMode } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
+  const landingLayoutMode = useGlobalStore((state) => state.landingLayoutMode);
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';
   const [isPhotoLoaded, setIsPhotoLoaded] = useState(false);

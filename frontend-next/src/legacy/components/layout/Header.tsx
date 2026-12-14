@@ -24,7 +24,8 @@ export function Header() {
   const [hoveredNav, setHoveredNav] = useState<string | null>(null);
 
   const lastScrollY = useRef(0);
-  const { currentLang, isNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';
   const location = useLocation();

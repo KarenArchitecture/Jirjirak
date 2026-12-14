@@ -355,7 +355,8 @@ export interface CaseStudySectionProps {
 }
 
 export function CaseStudySection({ stepBadge }: CaseStudySectionProps = {}) {
-  const { currentLang, isNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
   const isFa = currentLang === 'FA';
   const t = useTranslation()(currentLang);
 

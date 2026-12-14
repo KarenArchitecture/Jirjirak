@@ -595,7 +595,10 @@ export interface FeaturedProjectsSectionProps {
 
 export function FeaturedProjectsSection({ stepBadge, initialProjects = null, allowDemoProjects = false }: FeaturedProjectsSectionProps = {}) {
   const navigate = useNavigate();
-  const { isNight, currentLang, landingLayoutMode, filterModelId } = useGlobalStore();
+  const isNight = useGlobalStore((state) => state.isNight);
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const landingLayoutMode = useGlobalStore((state) => state.landingLayoutMode);
+  const filterModelId = useGlobalStore((state) => state.filterModelId);
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';
 

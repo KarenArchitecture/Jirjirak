@@ -165,7 +165,7 @@ interface HeroDepartmentShowcaseProps {
 export function HeroDepartmentShowcase({
   isNight,
 }: HeroDepartmentShowcaseProps) {
-  const { currentLang } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
   const isFa = currentLang === 'FA';
 
   const [hoveredDeptId, setHoveredDeptId] = useState<string | null>(null);

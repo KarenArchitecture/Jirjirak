@@ -8,7 +8,8 @@ import { JOURNAL_ARTICLES } from '../../journal/data/journalData';
 export function JournalSection() {
   const containerRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { currentLang, isNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
   const isFa = currentLang === 'FA';
   const t = useTranslation()(currentLang);
   const [activeCategory, setActiveCategory] = useState('ALL');

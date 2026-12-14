@@ -218,7 +218,8 @@ export function HeroSection() {
   const textRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const lenis = useLenis();
-  const { isNight, currentLang } = useGlobalStore();
+  const isNight = useGlobalStore((state) => state.isNight);
+  const currentLang = useGlobalStore((state) => state.currentLang);
   const t = useTranslation()(currentLang);
 
   useEffect(() => {
