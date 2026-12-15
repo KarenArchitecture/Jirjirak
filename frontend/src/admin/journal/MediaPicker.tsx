@@ -51,7 +51,13 @@ export function MediaPicker({library,value,onSelect,defaultRatio,onClose}:Props)
     if(!item||busy)return;
     const ticket=++generation.current;setBusy(true);setError('');
     try{
-      const blob=item.blob||await fetch(library.resolve(item.ref)).then(r=>{if(!r.ok)throw new Error('تصویر موجود نیست.');return r.blob();});
+      let blob=item.blob;
+      if(!blob){
+        const response=await fetch(library.resolve(item.ref));
+        if(!response.ok)throw new Error('تصویر موجود نیست.');
+        blob=await response.blob();
+      }
+      if(!blob)throw new Error('تصویر قابل خواندن نیست.');
       if(ticket===generation.current)await importFile(blob,item.name);
     }catch(e){if(ticket===generation.current){setError(e instanceof Error?e.message:'تصویر موجود نیست.');setBusy(false);}}
   }
