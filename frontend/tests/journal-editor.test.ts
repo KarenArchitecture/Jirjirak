@@ -155,3 +155,48 @@ test('callout variants render different colors, SVG icons and localized labels',
   assert.ok(legacy.includes('Old item'));
   assert.ok(!legacy.includes('<h3'));
 });
+
+test('legacy content migrates to a single flow and supports insertion after warnings and lists', async () => {
+  const { sectionFlow, sectionHasContent, wordCount } = await import('../src/admin/journal/articleDemo');
+  const { insertBlock, moveBodyBlock, newBlock } = await import('../src/features/journal/editorialBody');
+  const t=blankTranslation();
+  const legacy={...blankSection(),id:'section',heading:'Heading',paragraphs:'Opening paragraph',quote:'Quotation',citation:'Source',
+    calloutType:'warning' as const,calloutTitle:'Warning',calloutText:'Be careful',bullets:'First\nSecond',bulletTitle:'Benefits',bulletIntro:'Overview'};
+  const flow=sectionFlow(legacy);
+  assert.deepEqual(flow.map(b=>b.kind),['paragraph','quote','callout','list']);
+  const image={id:'image',kind:'image' as const,src:'/assets/images/journal/killed-idea.webp',alt:'Desk',caption:'Photo'};
+  const afterWarning=insertBlock(flow,3,image);
+  assert.deepEqual(afterWarning.map(b=>b.kind),['paragraph','quote','callout','image','list']);
+  const afterList=moveBodyBlock(afterWarning,3,1);
+  assert.deepEqual(afterList.map(b=>b.kind),['paragraph','quote','callout','list','image']);
+  assert.equal(flow.length,4);
+  assert.deepEqual(moveBodyBlock(flow,0,-1),flow);
+  const next=insertBlock(afterList,5,{...newBlock('callout'),id:'second-callout'});
+  assert.equal(next.filter(b=>b.kind==='callout').length,2);
+  t.sections=[{...legacy,flow:afterList}];
+  const view=toPreviewArticle(t,'demo').contentEn.sections[0];
+  assert.deepEqual(view.bodyBlocks?.map(b=>b.kind),['paragraph','quote','callout','list','image']);
+  assert.equal(view.quote,undefined);
+  assert.equal(view.callout,undefined);
+  assert.equal(view.bulletPoints,undefined);
+  assert.ok(wordCount(t)>0);
+  t.sections=[{...legacy,heading:'',flow:[]}];
+  assert.equal(sectionHasContent(t.sections[0]),false);
+  assert.equal(wordCount(t),0);
+  assert.deepEqual(toPreviewArticle(t,'demo').contentEn.sections[0].bodyBlocks,[]);
+});
+
+test('ordered preview renders a photo after a list and a second callout', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { EditorialBody } = await import('../src/features/journal/components/EditorialBody');
+  const html=renderToStaticMarkup(createElement(EditorialBody,{preview:true,blocks:[
+    {id:'warning',kind:'callout',type:'warning',title:'Warning title',text:'Warning content'},
+    {id:'list',kind:'list',title:'List title',intro:'List intro',items:['One']},
+    {id:'photo',kind:'image',src:'/assets/images/journal/killed-idea.webp',alt:'Desk',caption:'Photo caption'},
+    {id:'tip',kind:'callout',type:'tip',title:'Tip title',text:'Tip content'}
+  ]}));
+  assert.ok(html.indexOf('Warning title')<html.indexOf('List title'));
+  assert.ok(html.indexOf('List title')<html.indexOf('Photo caption'));
+  assert.ok(html.indexOf('Photo caption')<html.indexOf('Tip title'));
+});
