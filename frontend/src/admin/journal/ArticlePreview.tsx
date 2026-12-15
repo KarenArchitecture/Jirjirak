@@ -5,6 +5,7 @@ import type { JournalArticle } from '../../features/journal/data/journalData';
 
 export const PREVIEW_READY='jirjirak-journal-preview-ready';
 export const PREVIEW_DATA='jirjirak-journal-preview-data';
+export const PREVIEW_ACK='jirjirak-journal-preview-ack';
 export type PreviewPayload = {
   article: JournalArticle; locale: Locale; coverAlt: string; dateIso: string; authorBio: string; authorBadge: string;
 };
@@ -15,8 +16,9 @@ export function ArticlePreview({draft,id,locale}:{draft:Translation;id:string;lo
   const payload=useMemo<PreviewPayload>(()=>({article:toPreviewArticle(draft,id),locale,coverAlt:draft.coverAlt,dateIso:draft.date,authorBio:draft.authorBio,authorBadge:draft.authorBadge}),[draft,id,locale]);
   useEffect(()=>{
     function receive(event:MessageEvent){
-      if(event.origin!==window.location.origin||event.source!==iframe.current?.contentWindow||event.data?.type!==PREVIEW_READY)return;
-      setReady(true);
+      if(event.origin!==window.location.origin||event.source!==iframe.current?.contentWindow)return;
+      if(event.data?.type===PREVIEW_ACK){setReady(true);return;}
+      if(event.data?.type!==PREVIEW_READY)return;
       iframe.current?.contentWindow?.postMessage({type:PREVIEW_DATA,payload},window.location.origin);
     }
     window.addEventListener('message',receive);

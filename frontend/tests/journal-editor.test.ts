@@ -63,3 +63,54 @@ test('locale-specific slug validation and local-only image preview', () => {
   assert.equal(localImage('https://example.com/photo.jpg'), '');
   assert.equal(localImage('/assets/images/../../private.jpg'), '');
 });
+
+test('rich text selection preserves text and independent formatting marks', async () => {
+  const { markRange, runText, normalizeRuns, safeHref } = await import('../src/features/journal/editorialBody');
+  const source = [{ text:'Hello world' }];
+  const bold = markRange(source, 6, 11, 'bold');
+  assert.deepEqual(bold,[{text:'Hello '},{text:'world',bold:true}]);
+  const italic = markRange(bold, 3, 8, 'italic');
+  assert.equal(runText(italic),'Hello world');
+  assert.deepEqual(italic,[{text:'Hel'},{text:'lo ',italic:true},{text:'wo',bold:true,italic:true},{text:'rld',bold:true}]);
+  const linked=markRange(bold,6,11,'href','/en/services');
+  assert.equal(linked[1].href,'/en/services');
+  assert.equal(linked[1].bold,true);
+  assert.deepEqual(markRange(linked,6,11,'href',''),bold);
+  assert.deepEqual(markRange(bold,6,11,'bold'),source);
+  assert.deepEqual(normalizeRuns([{text:'a',href:'javascript:alert(1)'},{text:'b'}]),[{text:'ab'}]);
+  assert.equal(safeHref('/fa/journal/'+encodeURIComponent('طراحی-هدفمند')),'/fa/journal/'+encodeURIComponent('طراحی-هدفمند'));
+  assert.equal(safeHref('https://example.com/article'),'https://example.com/article');
+  for(const url of ['javascript:alert(1)','data:text/html,x','//example.com','/admin','/en/../admin','/en/%2e%2e/admin','https://user:pass@example.com','/en/journal/a%2Fb','http://example.com'])assert.equal(safeHref(url),'',url);
+});
+
+test('ordered rich paragraph and image blocks override legacy text without mutating it', async () => {
+  const { sectionBlocks, sectionHasContent, editorialChecks } = await import('../src/admin/journal/articleDemo');
+  const t=blankTranslation();
+  t.title='Editorial sample';t.slug='editorial-sample';t.lead='Lead';t.excerpt='Summary';
+  t.cover='/assets/images/journal/killed-idea.webp';t.coverAlt='Desk';t.author='Demo';t.date='2026-12-01';
+  const section={...blankSection(),id:'first',heading:'Heading',paragraphs:'Old text'};
+  assert.equal(sectionBlocks(section).length,1);
+  t.sections=[{...section,blocks:[
+    {id:'one',kind:'paragraph',runs:[{text:'Read more',bold:true,href:'/en/services'}]},
+    {id:'photo',kind:'image',src:t.cover,alt:'Desk',caption:'Example'},
+    {id:'two',kind:'paragraph',runs:[{text:'Next paragraph',italic:true}]}
+  ]}];
+  const view=toPreviewArticle(t,'demo');
+  assert.deepEqual(view.contentEn.sections[0].bodyBlocks?.map(b=>b.id),['one','photo','two']);
+  assert.deepEqual(view.contentEn.sections[0].paragraphs,['Read more','Next paragraph']);
+  assert.equal(section.paragraphs,'Old text');
+  assert.equal(sectionHasContent(t.sections[0]),true);
+  assert.equal(editorialChecks(t,'en').find(c=>c.label==='حداقل یک لینک داخلی')?.ok,true);
+  assert.equal(editorialChecks(t,'en').find(c=>c.label==='عنوان اختصاصی SEO')?.ok,false);
+});
+
+test('preview renderer escapes text and never creates a live editorial link in preview', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { InlineContent } = await import('../src/features/journal/components/EditorialBody');
+  const html=renderToStaticMarkup(createElement(InlineContent,{preview:true,runs:[{text:'<script>alert(1)</script>',bold:true,href:'/en/services'},{text:'unsafe',href:'javascript:alert(1)'}]}));
+  assert.ok(html.includes('&lt;script&gt;'));
+  assert.ok(html.includes('<strong>'));
+  assert.ok(!html.includes('<a '));
+  assert.ok(!html.includes('javascript:'));
+});
