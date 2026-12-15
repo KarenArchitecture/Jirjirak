@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { Bold, Italic, Link2, Unlink } from 'lucide-react';
 import { markRange, normalizeRuns, runText, safeHref, type InlineRun, type RunMark } from '../../features/journal/editorialBody';
 
@@ -105,7 +105,7 @@ export function RichParagraphEditor({ runs, dir, onChange, choices }: {
     writeRuns(root, next); root.focus(); restoreSelection(root, range.start, range.end);
     savedSelection.current = range; setMessage(''); onChange(next);
   }
-  function pasteText(event: React.ClipboardEvent<HTMLDivElement>) {
+  function pasteText(event: ClipboardEvent<HTMLDivElement>) {
     event.preventDefault();
     const root = ref.current, selection = root?.ownerDocument.getSelection();
     if (!root || !selection?.rangeCount) return;

@@ -1,7 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Check, Eye, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { blankTranslation, blankSection, categories, localImage, readingMinutes, suggestSlug, toPreviewArticle, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
-import { JournalArticleView } from '../../pages/JournalDetail';
+import { blankTranslation, blankSection, categories, editorialChecks, localImage, readingMinutes, sectionBlocks, sectionHasContent, suggestSlug, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
+import { RichParagraphEditor, type LinkChoice } from './RichParagraphEditor';
+import { ArticlePreview } from './ArticlePreview';
+import { newImage, newParagraph, type BodyBlock } from '../../features/journal/editorialBody';
+import { JOURNAL_ARTICLES } from '../../features/journal/data/journalData';
 
 const control='w-full min-w-0 rounded-xl border border-white/10 bg-[#1c1c1c] px-3 py-2.5 text-sm text-[#e9e9e9] outline-none focus:border-[#fff083]';
 const secondary='inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm hover:border-[#fff083] hover:text-[#fff083] disabled:opacity-50';
@@ -59,7 +62,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     const slug=draft.slug.trim().normalize('NFC');
     if(!draft.title.trim()||!validSlug(slug,locale)){setError('عنوان و شناسه معتبر الزامی است.');return;}
     if(articles.some(a=>a.id!==editing.id&&a.translations[locale]?.slug===slug)){setError('این شناسه در زبان انتخاب‌شده تکراری است.');return;}
-    if(status==='published'&&(!draft.excerpt.trim()||!draft.lead.trim()||!draft.sections.some(s=>s.paragraphs.trim()||s.bullets.trim()||s.quote.trim()||(s.calloutType&&s.calloutText.trim()))||!localImage(draft.cover)||!draft.author.trim()||!draft.date)){setError('برای انتشار آزمایشی، خلاصه، مقدمه، متن بخش‌ها، تصویر محلی، نویسنده و تاریخ را تکمیل کنید.');return;}
+    if(status==='published'&&(!draft.excerpt.trim()||!draft.lead.trim()||!draft.sections.some(sectionHasContent)||!localImage(draft.cover)||!draft.author.trim()||!draft.date)){setError('برای انتشار آزمایشی، خلاصه، مقدمه، متن بخش‌ها، تصویر محلی، نویسنده و تاریخ را تکمیل کنید.');return;}
     if(status==='published'&&!window.confirm('انتشار فقط در محیط آزمایشی شبیه‌سازی می‌شود. ادامه می‌دهید؟'))return;
     const saved:Translation={...draft,title:draft.title.trim(),slug,status,updatedAt:new Date().toISOString()};
     const next:DemoArticle={...editing,translations:{...editing.translations,[locale]:saved}};
@@ -76,6 +79,15 @@ export function JournalAdminPanel({articles,onChange}:Props) {
   }
   function editSection(id:string,patch:Partial<Section>){
     change('sections',draft.sections.map(s=>s.id===id?{...s,...patch}:s));
+  }
+  function updateBlock(section:Section,block:BodyBlock){
+    editSection(section.id,{blocks:sectionBlocks(section).map(b=>b.id===block.id?block:b)});
+  }
+  function moveBlock(section:Section,index:number,delta:number){
+    const blocks=[...sectionBlocks(section)],target=index+delta;
+    if(target<0||target>=blocks.length)return;
+    [blocks[index],blocks[target]]=[blocks[target],blocks[index]];
+    editSection(section.id,{blocks});
   }
   function moveSection(index:number,delta:number){
     const next=[...draft.sections],target=index+delta;
@@ -107,6 +119,11 @@ export function JournalAdminPanel({articles,onChange}:Props) {
   </div>;
   const dir=locale==='en'?'ltr':'rtl';
   const localCover=localImage(draft.cover);
+  const checks=editorialChecks(draft,locale);
+  const linkChoices:LinkChoice[]=[
+    ...(['services','work','contact','about','journal'] as const).map((path)=>({label:path,href:'/'+locale+'/'+path})),
+    ...JOURNAL_ARTICLES.map(item=>({label:locale==='fa'?item.titleFa:item.titleEn,href:'/'+locale+'/journal/'+item.slug}))
+  ];
   return <div className="space-y-5">
     {demoNotice}
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -117,8 +134,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     {error&&<div role="alert" className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{error}</div>}
     {notice&&<div role="status" className="rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{notice}</div>}
     {preview?<div className="space-y-2">
-      <p className="text-xs text-neutral-400">پیش‌نمایش با قالب واقعی ژورنال نسخه Vite؛ لینک‌های خروجی و اشتراک‌گذاری غیرفعال‌اند. پیشنهادهای مطالعه نمونه‌اند.</p>
-      <JournalArticleView key={editing.id+'-'+locale} article={toPreviewArticle(draft,editing.id)} isFa={locale==='fa'} preview={{coverAlt:draft.coverAlt,dateIso:draft.date,authorBio:draft.authorBio,authorBadge:draft.authorBadge}}/>
+      <ArticlePreview key={editing.id+'-'+locale} draft={draft} id={editing.id} locale={locale}/>
     </div>:<div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
       <div className={panel+' space-y-5'}>
         <div className="flex items-center justify-between gap-2"><h2 className="text-lg font-bold">محتوای مقاله</h2><span className="text-xs text-neutral-400">{dirty?'تغییرات ذخیره نشده':'بدون تغییر ذخیره‌نشده'}</span></div>
@@ -127,14 +143,32 @@ export function JournalAdminPanel({articles,onChange}:Props) {
         <Field label="مقدمه مقاله"><textarea className={control} dir={dir} rows={4} maxLength={5000} value={draft.lead} onChange={e=>change('lead',e.target.value)}/></Field>
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4"><h3 className="font-bold">بخش‌های مقاله</h3><span className="text-xs text-neutral-400">{wordCount(draft)} واژه · حدود {readingMinutes(draft)} دقیقه</span></div>
         <p className="text-xs text-neutral-400">سرفصل‌ها به‌صورت خودکار فهرست مطالب را می‌سازند. هر بخش با قالب اصلی ژورنال نمایش داده می‌شود.</p>
-        {draft.sections.map((section,index)=><section key={section.id} className="space-y-4 rounded-xl border border-white/10 bg-[#252525] p-4">
+        {draft.sections.map((section,index)=><section key={locale+section.id} className="space-y-4 rounded-xl border border-white/10 bg-[#252525] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2"><b className="text-sm">بخش {index+1}</b><div className="flex gap-1">
             <button type="button" aria-label="انتقال بخش به بالا" disabled={index===0} className={secondary+' !px-2 !py-1'} onClick={()=>moveSection(index,-1)}>↑</button>
             <button type="button" aria-label="انتقال بخش به پایین" disabled={index===draft.sections.length-1} className={secondary+' !px-2 !py-1'} onClick={()=>moveSection(index,1)}>↓</button>
             <button type="button" aria-label="حذف بخش" className={secondary+' !px-2 !py-1 text-red-300'} onClick={()=>{if(window.confirm('این بخش حذف شود؟'))change('sections',draft.sections.filter(s=>s.id!==section.id));}}><Trash2 size={15}/></button>
           </div></div>
           <Field label="سرفصل (اختیاری)"><input className={control} dir={dir} maxLength={200} value={section.heading} onChange={e=>editSection(section.id,{heading:e.target.value})}/></Field>
-          <Field label="پاراگراف‌ها" hint="پاراگراف‌ها را با یک خط خالی جدا کنید."><textarea className={control} dir={dir} rows={6} maxLength={50000} value={section.paragraphs} onChange={e=>editSection(section.id,{paragraphs:e.target.value})}/></Field>
+          <div className="space-y-3">
+            <h4 className="text-sm font-bold">متن و تصاویر بخش</h4>
+            <p className="text-xs text-neutral-400">برای قالب‌بندی یا درج لینک، متن را انتخاب کنید. ترتیب پاراگراف‌ها و تصاویر قابل تغییر است.</p>
+            {sectionBlocks(section).map((block,blockIndex)=><div key={block.id} className="space-y-3 rounded-xl border border-white/10 bg-[#222] p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs text-neutral-400">{block.kind==='paragraph'?'پاراگراف':'تصویر'} {blockIndex+1}</span><div className="flex gap-1">
+                <button type="button" aria-label="انتقال بلوک به بالا" disabled={blockIndex===0} className={secondary+' !px-2 !py-1'} onClick={()=>moveBlock(section,blockIndex,-1)}>↑</button>
+                <button type="button" aria-label="انتقال بلوک به پایین" disabled={blockIndex===sectionBlocks(section).length-1} className={secondary+' !px-2 !py-1'} onClick={()=>moveBlock(section,blockIndex,1)}>↓</button>
+                <button type="button" aria-label="حذف بلوک" className={secondary+' !px-2 !py-1 text-red-300'} onClick={()=>{if(window.confirm('این بلوک حذف شود؟'))editSection(section.id,{blocks:sectionBlocks(section).filter(b=>b.id!==block.id)});}}><Trash2 size={14}/></button>
+              </div></div>
+              {block.kind==='paragraph'?<RichParagraphEditor runs={block.runs} dir={dir} choices={linkChoices} onChange={runs=>updateBlock(section,{...block,runs})}/>:<>
+                <Field label="انتخاب تصویر موجود"><select className={control} dir="ltr" value={JOURNAL_ARTICLES.some(item=>item.image===block.src)?block.src:''} onChange={e=>{if(e.target.value)updateBlock(section,{...block,src:e.target.value});}}><option value="">انتخاب از تصاویر ژورنال…</option>{JOURNAL_ARTICLES.map(item=><option key={item.id} value={item.image}>{item.titleEn}</option>)}</select></Field>
+                <Field label="مسیر تصویر محلی"><input className={control} dir="ltr" maxLength={2048} placeholder="/assets/images/…" value={block.src} onChange={e=>updateBlock(section,{...block,src:e.target.value})}/></Field>
+                {localImage(block.src)&&<img src={localImage(block.src)} alt={block.alt} className="max-h-56 w-full rounded-lg object-contain" loading="lazy"/>}
+                <Field label="متن جایگزین تصویر"><input className={control} dir={dir} maxLength={300} value={block.alt} onChange={e=>updateBlock(section,{...block,alt:e.target.value})}/></Field>
+                <Field label="شرح تصویر"><input className={control} dir={dir} maxLength={500} value={block.caption} onChange={e=>updateBlock(section,{...block,caption:e.target.value})}/></Field>
+              </>}
+            </div>)}
+            <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>editSection(section.id,{blocks:[...sectionBlocks(section),newParagraph()]})}><Plus size={15}/>افزودن پاراگراف</button><button type="button" className={secondary} onClick={()=>editSection(section.id,{blocks:[...sectionBlocks(section),newImage()]})}><Plus size={15}/>افزودن تصویر</button></div>
+          </div>
           <details className="rounded-xl border border-white/10 p-3">
             <summary className="cursor-pointer text-sm text-neutral-200">نقل‌قول و منبع{section.quote?' •':''}</summary>
             <div className="mt-3 space-y-3"><Field label="نقل‌قول"><textarea className={control} dir={dir} rows={3} maxLength={3000} value={section.quote} onChange={e=>editSection(section.id,{quote:e.target.value})}/></Field><Field label="منبع / گوینده"><input className={control} dir={dir} maxLength={300} value={section.citation} onChange={e=>editSection(section.id,{citation:e.target.value})}/></Field></div>
@@ -169,6 +203,12 @@ export function JournalAdminPanel({articles,onChange}:Props) {
           <Field label="عنوان SEO" hint={draft.seoTitle.length+' / 60 (راهنمای تقریبی)'}><input className={control} dir={dir} maxLength={200} value={draft.seoTitle} onChange={e=>change('seoTitle',e.target.value)}/></Field>
           <Field label="توضیحات SEO" hint={draft.seoDescription.length+' / 160 (راهنمای تقریبی)'}><textarea className={control} dir={dir} maxLength={500} rows={3} value={draft.seoDescription} onChange={e=>change('seoDescription',e.target.value)}/></Field>
           <div className="space-y-1 rounded-xl bg-[#1c1c1c] p-3" dir={dir}><p className="text-xs text-neutral-400">پیش‌نمایش تقریبی نتیجه جست‌وجو</p><p dir="ltr" className="break-all text-xs text-emerald-300">/{locale}/journal/{draft.slug||'…'}</p><p className="break-words text-base font-semibold text-blue-300">{draft.seoTitle||draft.title||'—'}</p><p className="break-words text-xs text-neutral-300">{draft.seoDescription||draft.excerpt||'—'}</p></div>
+        </section>
+        <section className={panel+' space-y-3'} aria-label="چک‌لیست محتوایی و SEO">
+          <div className="flex items-center justify-between gap-2"><h3 className="font-bold">آمادگی محتوا و SEO</h3><span className="text-sm text-[#fff083]">{checks.filter(c=>c.ok).length}/{checks.length}</span></div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-[#fff083]" style={{width:(checks.filter(c=>c.ok).length/checks.length*100)+'%'}}/></div>
+          <ul className="space-y-2 text-sm">{checks.map(c=><li key={c.label} className="flex items-start gap-2"><span aria-hidden="true" className={c.ok?'text-emerald-300':'text-amber-200'}>{c.ok?'✓':'○'}</span><span>{c.label}<span className="sr-only">{c.ok?' — تکمیل شده':' — نیاز به بررسی'}</span></span></li>)}</ul>
+          <p className="text-xs leading-relaxed text-neutral-400">راهنمای ویرایشی است، نه امتیاز گوگل. ایندکس، کیفیت لینک و در دسترس بودن تصاویر در انتشار واقعی باید جداگانه بررسی شود.</p>
         </section>
       </div>
     </div>}
