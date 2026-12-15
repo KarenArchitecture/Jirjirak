@@ -237,3 +237,37 @@ test('temporary media IDs resolve only through the editor library, with no publi
   assert.equal(previewImage('blob:http://localhost:14001/not-a-uuid','http://localhost:14001'),'');
   assert.equal(previewImage('data:image/svg+xml,bad','http://localhost:14001'),'');
 });
+
+test('one-use images stay out of library and removal preserves their article reference', async()=>{
+  const {visibleMedia,setReusableMedia,bundledMedia}=await import('../src/admin/journal/mediaLibrary');
+  const source=[
+    {ref:'media:one-use',name:'Single.webp',bytes:100,group:'imported',url:'blob:single',reusable:false},
+    {ref:'media:shared',name:'Shared.webp',bytes:200,group:'imported',url:'blob:shared',reusable:true}
+  ];
+  assert.ok(!visibleMedia(source,new Set()).some(a=>a.ref==='media:one-use'));
+  assert.ok(visibleMedia(source,new Set()).some(a=>a.ref==='media:shared'));
+  const promoted=setReusableMedia(source,'media:one-use',true);
+  assert.ok(visibleMedia(promoted,new Set()).some(a=>a.ref==='media:one-use'));
+  const removed=setReusableMedia(promoted,'media:shared',false);
+  assert.ok(!visibleMedia(removed,new Set()).some(a=>a.ref==='media:shared'));
+  assert.equal(removed.find(a=>a.ref==='media:shared')?.url,'blob:shared');
+  assert.equal(removed.length,2);
+  assert.equal(source[0].reusable,false);
+  const hidden=new Set([bundledMedia[0].ref]);
+  assert.ok(!visibleMedia(removed,hidden).some(a=>a.ref===bundledMedia[0].ref));
+  assert.ok(visibleMedia(removed,new Set()).some(a=>a.ref===bundledMedia[0].ref));
+});
+
+test('inline images have a bounded aspect-ratio frame and preserve their caption',async()=>{
+  const {createElement}=await import('react');
+  const {renderToStaticMarkup}=await import('react-dom/server');
+  const {EditorialBody}=await import('../src/features/journal/components/EditorialBody');
+  const html=renderToStaticMarkup(createElement(EditorialBody,{blocks:[
+    {id:'photo',kind:'image',src:'/assets/images/journal/killed-idea.webp',alt:'Desk',caption:'A photograph'}
+  ]}));
+  assert.ok(html.includes('aspect-video'));
+  assert.ok(html.includes('overflow-hidden'));
+  assert.ok(html.includes('h-full w-full object-cover'));
+  assert.ok(html.includes('alt="Desk"'));
+  assert.ok(html.includes('A photograph'));
+});
