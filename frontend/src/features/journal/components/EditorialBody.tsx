@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { JournalCallout, JournalBulletList } from './JournalSectionExtras';
 import { localImage, safeHref, type BodyBlock, type InlineRun } from '../editorialBody';
 
 export function InlineContent({ runs, preview = false }: { runs: InlineRun[]; preview?: boolean }) {
@@ -16,11 +17,20 @@ export function InlineContent({ runs, preview = false }: { runs: InlineRun[]; pr
   })}</>;
 }
 
-export function EditorialBody({ blocks, preview }: { blocks: BodyBlock[]; preview?: boolean }) {
-  return <>{blocks.map(block => block.kind === 'paragraph'
-    ? <p key={block.id} className="mb-6 whitespace-pre-wrap break-words leading-relaxed text-neutral-700"><InlineContent runs={block.runs} preview={preview}/></p>
-    : localImage(block.src) ? <figure key={block.id} className="my-9 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
+export function EditorialBody({ blocks, preview, isFa = false }: { blocks: BodyBlock[]; preview?: boolean; isFa?: boolean }) {
+  return <>{blocks.map(block => {
+    switch(block.kind) {
+      case 'paragraph': return <p key={block.id} className="mb-6 whitespace-pre-wrap break-words leading-relaxed text-neutral-700"><InlineContent runs={block.runs} preview={preview}/></p>;
+      case 'image': return localImage(block.src) ? <figure key={block.id} className="my-9 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
         <img src={localImage(block.src)} alt={block.alt} loading="lazy" decoding="async" className="h-auto w-full object-contain"/>
         {block.caption && <figcaption className="px-4 py-3 text-center text-sm text-neutral-600">{block.caption}</figcaption>}
-      </figure> : preview ? <p key={block.id} className="my-6 rounded-xl border border-dashed border-neutral-300 p-5 text-sm text-neutral-500">Image not selected</p> : null)}</>;
+      </figure> : preview ? <p key={block.id} className="my-6 rounded-xl border border-dashed border-neutral-300 p-5 text-sm text-neutral-500">{isFa?'تصویر انتخاب نشده':'Image not selected'}</p> : null;
+      case 'quote': return block.text.trim() ? <figure key={block.id} className="my-10 p-6 sm:p-8 rounded-2xl border-s-4 border-[#8f6b00] bg-white border-t border-b border-r border-neutral-200/80 text-neutral-800 relative overflow-hidden shadow-md">
+        <blockquote className="text-lg sm:text-xl font-serif italic mb-3 leading-relaxed text-neutral-900">“{block.text}”</blockquote>
+        {block.citation.trim()&&<figcaption className="text-xs font-mono uppercase tracking-widest text-[#8f6b00] font-semibold">— {block.citation}</figcaption>}
+      </figure> : null;
+      case 'callout': return block.text.trim()?<JournalCallout key={block.id} callout={block} isFa={isFa}/>:null;
+      case 'list': return <JournalBulletList key={block.id} items={block.items} title={block.title} intro={block.intro}/>;
+    }
+  })}</>;
 }

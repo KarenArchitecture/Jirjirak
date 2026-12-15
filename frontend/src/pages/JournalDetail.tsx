@@ -421,7 +421,7 @@ export function JournalArticleView({ article, isFa, preview }: {
                     </h2>
                   )}
 
-                  {section.bodyBlocks ? <EditorialBody blocks={section.bodyBlocks} preview={!!preview}/> : section.paragraphs.map((para, pIdx) => (
+                  {section.bodyBlocks ? <EditorialBody blocks={section.bodyBlocks} preview={!!preview} isFa={isFa}/> : section.paragraphs.map((para, pIdx) => (
                     <p 
                       key={pIdx} 
                       className="mb-6 leading-relaxed text-neutral-700"
@@ -431,7 +431,7 @@ export function JournalArticleView({ article, isFa, preview }: {
                   ))}
 
                   {/* Pull Quote on Light Slab */}
-                  {section.quote && (
+                  {!section.bodyBlocks && section.quote && (
                     <figure className="my-10 p-6 sm:p-8 rounded-2xl border-s-4 border-[#8f6b00] bg-white border-t border-b border-r border-neutral-200/80 text-neutral-800 relative overflow-hidden shadow-md">
                       <blockquote className="text-lg sm:text-xl font-serif italic mb-3 leading-relaxed text-neutral-900">
                         “{section.quote.text}”
@@ -443,10 +443,10 @@ export function JournalArticleView({ article, isFa, preview }: {
                   )}
 
                   {/* Typed editorial callout */}
-                  {section.callout && <JournalCallout callout={section.callout} isFa={isFa} />}
+                  {!section.bodyBlocks && section.callout && <JournalCallout callout={section.callout} isFa={isFa} />}
 
                   {/* Optional list heading and introduction */}
-                  <JournalBulletList items={section.bulletPoints} title={section.bulletTitle} intro={section.bulletIntro} />
+                  {!section.bodyBlocks && <JournalBulletList items={section.bulletPoints} title={section.bulletTitle} intro={section.bulletIntro} />}
                 </section>
               ))}
 

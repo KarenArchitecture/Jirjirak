@@ -2,7 +2,49 @@
 export type InlineRun = { text: string; bold?: boolean; italic?: boolean; href?: string };
 export type ParagraphBlock = { id: string; kind: 'paragraph'; runs: InlineRun[] };
 export type ImageBlock = { id: string; kind: 'image'; src: string; alt: string; caption: string };
-export type BodyBlock = ParagraphBlock | ImageBlock;
+export type QuoteBlock = { id:string; kind:'quote'; text:string; citation:string };
+export type CalloutBlock = { id:string; kind:'callout'; type:'tip'|'insight'|'warning'; title:string; text:string };
+export type ListBlock = { id:string; kind:'list'; title:string; intro:string; items:string[] };
+export type BodyBlock = ParagraphBlock | ImageBlock | QuoteBlock | CalloutBlock | ListBlock;
+
+export function newBlock(kind: BodyBlock['kind']): BodyBlock {
+  switch(kind) {
+    case 'paragraph': return newParagraph();
+    case 'image': return newImage();
+    case 'quote': return {id:crypto.randomUUID(),kind,text:'',citation:''};
+    case 'callout': return {id:crypto.randomUUID(),kind,type:'tip',title:'',text:''};
+    case 'list': return {id:crypto.randomUUID(),kind,title:'',intro:'',items:[]};
+  }
+}
+export function insertBlock(blocks: BodyBlock[], index:number, block:BodyBlock):BodyBlock[] {
+  const next=[...blocks];
+  next.splice(Math.max(0,Math.min(index,next.length)),0,block);
+  return next;
+}
+export function moveBodyBlock(blocks:BodyBlock[], index:number, delta:number):BodyBlock[] {
+  const target=index+delta;
+  if(index<0||index>=blocks.length||target<0||target>=blocks.length)return blocks;
+  const next=[...blocks];
+  [next[index],next[target]]=[next[target],next[index]];
+  return next;
+}
+export function blockText(block:BodyBlock):string {
+  switch(block.kind){
+    case 'paragraph': return runText(block.runs);
+    case 'image': return localImage(block.src)?block.caption:'';
+    case 'quote': return block.text.trim()?[block.text,block.citation].join(' '):'';
+    case 'callout': return block.text.trim()?[block.title,block.text].join(' '):'';
+    case 'list': return block.items.some(item=>item.trim())?[block.title,block.intro,...block.items].join(' '):'';
+  }
+}
+export function cleanBlock(block:BodyBlock):BodyBlock {
+  switch(block.kind){
+    case 'paragraph': return {...block,runs:normalizeRuns(block.runs)};
+    case 'image': return {...block,src:localImage(block.src)};
+    case 'list': return {...block,items:block.items.map(item=>item.trim()).filter(Boolean)};
+    default: return {...block};
+  }
+}
 
 export function localImage(path: string) {
   return /^\/assets\/images\/[a-zA-Z0-9_/-]+\.(?:webp|png|jpe?g)$/i.test(path) ? path : '';

@@ -1,6 +1,6 @@
 import { JOURNAL_ARTICLES, type JournalArticle } from '../../features/journal/data/journalData';
 
-import { localImage, runText, safeHref, normalizeRuns, type BodyBlock } from '../../features/journal/editorialBody';
+import { localImage, runText, safeHref, cleanBlock, blockText, type BodyBlock } from '../../features/journal/editorialBody';
 export { localImage };
 
 // UI-only editorial model, not a proposed API or database schema.
@@ -14,6 +14,8 @@ export type Section = {
   id:string; heading:string; paragraphs:string; bullets:string;
   bulletTitle:string; bulletIntro:string;
   blocks?:BodyBlock[];
+  // Once present, flow is authoritative; legacy fields remain only for imported content.
+  flow?:BodyBlock[];
   quote:string; citation:string;
   calloutType:''|'tip'|'insight'|'warning'; calloutTitle:string; calloutText:string;
 };
@@ -55,17 +57,25 @@ export function createDemoArticles():DemoArticle[] {
   });
 }
 export function sectionBlocks(s:Section):BodyBlock[] {
+  if(s.flow!==undefined)return s.flow;
   return s.blocks ?? paragraphs(s.paragraphs).map((text,i)=>({id:s.id+'-p-'+i,kind:'paragraph',runs:[{text}]}));
 }
+export function sectionFlow(s:Section):BodyBlock[] {
+  if(s.flow!==undefined)return s.flow;
+  const result=[...sectionBlocks(s)];
+  if(s.quote.trim())result.push({id:s.id+'-legacy-quote',kind:'quote',text:s.quote,citation:s.citation});
+  if(s.calloutType&&s.calloutText.trim())result.push({id:s.id+'-legacy-callout',kind:'callout',type:s.calloutType,title:s.calloutTitle,text:s.calloutText});
+  if(s.bullets.trim())result.push({id:s.id+'-legacy-list',kind:'list',title:s.bulletTitle,intro:s.bulletIntro,items:bullets(s.bullets)});
+  return result;
+}
 export function sectionText(s:Section) {
-  return sectionBlocks(s).map(b=>b.kind==='paragraph'?runText(b.runs):b.caption).join('\n\n');
+  return sectionFlow(s).map(blockText).join('\n\n');
 }
 export function sectionHasContent(s:Section) {
-  return !!(sectionText(s).trim() || s.bullets.trim() || s.quote.trim() ||
-    (s.calloutType && s.calloutText.trim()) || sectionBlocks(s).some(b=>b.kind==='image'&&localImage(b.src)));
+  return sectionFlow(s).some(b=>!!blockText(b).trim()||(b.kind==='image'&&!!localImage(b.src)));
 }
 export function editorialChecks(t:Translation,locale:Locale) {
-  const blocks=t.sections.flatMap(sectionBlocks);
+  const blocks=t.sections.flatMap(sectionFlow);
   return [
     {label:'عنوان و شناسه معتبر',ok:!!t.title.trim()&&validSlug(t.slug.trim().normalize('NFC'),locale)},
     {label:'خلاصه و مقدمه',ok:!!t.excerpt.trim()&&!!t.lead.trim()},
@@ -79,7 +89,7 @@ export function editorialChecks(t:Translation,locale:Locale) {
   ];
 }
 export function wordCount(t:Translation) {
-  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,sectionText(s),s.bullets,...(s.bullets.trim()?[s.bulletTitle,s.bulletIntro]:[]),s.quote,s.citation,s.calloutType?s.calloutTitle:'',s.calloutType?s.calloutText:''])].join(' ').trim();
+  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,sectionText(s)])].join(' ').trim();
   return words?words.split(/\s+/).length:0;
 }
 export function readingMinutes(t:Translation) {return Math.max(1,Math.ceil(wordCount(t)/200));}
@@ -89,11 +99,11 @@ export function toPreviewArticle(t:Translation, id:string):JournalArticle {
   const category=categories.find(c=>c[0]===t.category)||categories[0];
   const content:JournalArticle['contentEn']={lead:t.lead,sections:t.sections.map(s=>({
     headingId:'cms-'+s.id,heading:s.heading.trim()||undefined,
-    paragraphs:s.blocks ? s.blocks.filter(b=>b.kind==='paragraph').map(b=>runText(b.runs)).filter(text=>text.trim()) : paragraphs(s.paragraphs),
-    ...(s.blocks ? {bodyBlocks:s.blocks.map(b=>b.kind==='paragraph'?{...b,runs:normalizeRuns(b.runs)}:{...b,src:localImage(b.src)})} : {}),
-    ...(s.quote.trim()?{quote:{text:s.quote,citation:s.citation}}:{}),
-    ...(s.calloutType&&s.calloutText.trim()?{callout:{type:s.calloutType,title:s.calloutTitle,text:s.calloutText}}:{}),
-    ...(s.bullets.trim()?{bulletPoints:bullets(s.bullets),
+    paragraphs:sectionBlocks(s).filter(b=>b.kind==='paragraph').map(b=>runText(b.runs)).filter(text=>text.trim()),
+    ...((s.flow!==undefined||s.blocks!==undefined)?{bodyBlocks:sectionFlow(s).map(cleanBlock)}:{}),
+    ...(s.flow===undefined&&s.quote.trim()?{quote:{text:s.quote,citation:s.citation}}:{}),
+    ...(s.flow===undefined&&s.calloutType&&s.calloutText.trim()?{callout:{type:s.calloutType,title:s.calloutTitle,text:s.calloutText}}:{}),
+    ...(s.flow===undefined&&s.bullets.trim()?{bulletPoints:bullets(s.bullets),
       ...(s.bulletTitle.trim()?{bulletTitle:s.bulletTitle.trim()}:{}),
       ...(s.bulletIntro.trim()?{bulletIntro:s.bulletIntro.trim()}:{})}:{})
   }))};
