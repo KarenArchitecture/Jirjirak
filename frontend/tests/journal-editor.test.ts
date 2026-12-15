@@ -271,3 +271,55 @@ test('inline images have a bounded aspect-ratio frame and preserve their caption
   assert.ok(html.includes('alt="Desk"'));
   assert.ok(html.includes('A photograph'));
 });
+
+test('SEO and social fields fall back independently without modifying draft content',async()=>{
+  const {seoDisplay}=await import('../src/admin/journal/seoReview');
+  const t=blankTranslation();t.title='Article title';t.excerpt='Summary';t.cover='/assets/images/journal/killed-idea.webp';t.coverAlt='Cover';
+  assert.deepEqual(seoDisplay(t),{title:'Article title',description:'Summary',socialTitle:'Article title',socialDescription:'Summary',socialImage:t.cover,socialImageAlt:'Cover'});
+  t.seoTitle='Search title';t.socialTitle='Share title';t.socialImage='media:sample';t.socialImageAlt='Share image';
+  assert.equal(seoDisplay(t).title,'Search title');assert.equal(seoDisplay(t).socialTitle,'Share title');
+  assert.equal(seoDisplay(t).socialImageAlt,'Share image');
+  assert.equal(t.title,'Article title');
+});
+test('projected language alternates include only valid published translations with their actual slugs',async()=>{
+  const {projectedAlternates,articlePath}=await import('../src/admin/journal/seoReview');
+  const en={...blankTranslation(),slug:'english-article'};
+  const fa={...blankTranslation(),slug:'مقاله-فارسی',status:'draft' as const};
+  const articles=[{id:'group',translations:{en,fa}}];
+  assert.deepEqual(projectedAlternates(en,'en','group',articles),[{locale:'en',path:'/en/journal/english-article'},{locale:'x-default',path:'/en/journal/english-article'}]);
+  const both=[{id:'group',translations:{en:{...en,status:'published' as const},fa:{...fa,status:'published' as const}}}];
+  const path=articlePath('fa',fa.slug);
+  assert.ok(path.includes(encodeURIComponent(fa.slug)));
+  assert.deepEqual(projectedAlternates(fa,'fa','group',both),[{locale:'fa',path},{locale:'en',path:'/en/journal/english-article'},{locale:'x-default',path:'/en/journal/english-article'}]);
+  assert.deepEqual(projectedAlternates({...en,slug:'bad/slug'},'en','group',both),[]);
+  assert.deepEqual(projectedAlternates(en,'en','group',[...both,{id:'collision',translations:{en}}]),[]);
+});
+test('link audit distinguishes mock drafts, known routes, external links and self links',async()=>{
+  const {auditLinks,linkTargets}=await import('../src/admin/journal/seoReview');
+  const t={...blankTranslation(),title:'Self',slug:'self'};
+  const article={...blankTranslation(),title:'Ready',slug:'ready',status:'published' as const};
+  const pending={...blankTranslation(),title:'Pending',slug:'pending'};
+  const articles=[{id:'a',translations:{en:t}},{id:'b',translations:{en:article}},{id:'c',translations:{en:pending}}];
+  t.sections=[{...blankSection(),flow:[{id:'p',kind:'paragraph',runs:[
+    {text:'Service',href:'/en/departments/seo-analytics'},{text:'Draft',href:'/en/journal/pending'},
+    {text:'Unknown',href:'/en/journal/missing'},{text:'Self',href:'/en/journal/self'},
+    {text:'French? No, Persian',href:'/fa/services'},{text:'External',href:'https://example.com/'},
+    {text:'Unsafe',href:'javascript:alert(1)'},{text:'Ready',href:'/en/journal/ready'}
+  ]}]}];
+  assert.deepEqual(auditLinks(t,'en','a',articles).map(l=>l.status),['known','draft','unknown','self','cross-language','external','unsafe','known']);
+  const targets=linkTargets(articles,'en','a').map(t=>t.href);
+  assert.ok(targets.includes('/en/journal/ready'));
+  assert.ok(!targets.includes('/en/journal/pending'));
+  assert.ok(!targets.includes('/en/journal/self'));
+});
+test('publication review blocks incomplete and duplicate slugs, not advisory SEO suggestions',async()=>{
+  const {publicationReview}=await import('../src/admin/journal/seoReview');
+  const t=blankTranslation();
+  assert.ok(publicationReview(t,'en','new',[]).some(i=>i.required&&!i.ok));
+  t.title='New article';t.slug='new-article';t.excerpt='Summary';t.lead='Lead';t.cover='/assets/images/journal/killed-idea.webp';t.author='Author';t.date='2026-12-15';
+  t.sections=[{...blankSection(),paragraphs:'Content'}];
+  const review=publicationReview(t,'en','new',[]);
+  assert.ok(review.every(i=>!i.required||i.ok));
+  assert.ok(review.some(i=>!i.required&&!i.ok));
+  assert.ok(publicationReview(t,'en','new',[{id:'other',translations:{en:t}}]).some(i=>i.required&&!i.ok));
+});

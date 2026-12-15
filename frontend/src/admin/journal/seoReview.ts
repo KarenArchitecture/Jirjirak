@@ -56,7 +56,7 @@ function normalizePath(path:string){
 }
 export type LinkFinding={href:string;anchor:string;status:'known'|'draft'|'unknown'|'self'|'cross-language'|'external'|'unsafe'};
 export function auditLinks(t:Translation,locale:Locale,id:string,articles:DemoArticle[]):LinkFinding[]{
-  const known=new Set(locales.flatMap(l=>linkTargets(articles,l,id).map(p=>normalizePath(p.href))));
+  const known=new Set(locales.flatMap(l=>linkTargets(articles,l,'').map(p=>normalizePath(p.href))));
   const drafts=new Set(articles.flatMap(a=>locales.flatMap(l=>{
     const item=a.translations[l];
     const path=item&&articlePath(l,item.slug);
@@ -66,13 +66,14 @@ export function auditLinks(t:Translation,locale:Locale,id:string,articles:DemoAr
   const findings:LinkFinding[]=[];
   for(const block of t.sections.flatMap(sectionFlow)){
     if(block.kind!=='paragraph')continue;
+    let last:LinkFinding|undefined;
     for(const run of block.runs){
-      if(!run.href||!run.text.trim())continue;
+      if(!run.href){last=undefined;continue;}
+      if(!run.text.trim()){if(last?.href===run.href)last.anchor+=run.text;continue;}
       const href=safeHref(run.href),path=normalizePath(href);
       const status:LinkFinding['status']=!href?'unsafe':!href.startsWith('/')?'external':path===self?'self':drafts.has(path)?'draft':!known.has(path)?'unknown':!path.startsWith('/'+locale+'/')&&path!=='/'+locale?'cross-language':'known';
-      const last=findings[findings.length-1];
       if(last?.href===run.href&&last.status===status)last.anchor+=run.text;
-      else findings.push({href:run.href,anchor:run.text,status});
+      else{last={href:run.href,anchor:run.text,status};findings.push(last);}
     }
   }
   return findings;
