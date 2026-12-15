@@ -1,12 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Check, Eye, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { blankTranslation, blankSection, categories, editorialChecks, readingMinutes, sectionFlow, sectionHasContent, suggestSlug, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
+import { blankTranslation, blankSection, categories, readingMinutes, sectionFlow, sectionHasContent, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
 import type { LinkChoice } from './RichParagraphEditor';
 import { SectionFlowEditor } from './SectionFlowEditor';
 import { ArticlePreview } from './ArticlePreview';
 import { MediaField } from './MediaPicker';
 import type { MediaLibrary } from './mediaLibrary';
-import { JOURNAL_ARTICLES } from '../../features/journal/data/journalData';
+import { SeoWorkspace, PublicationDialog } from './SeoWorkspace';
+import { linkTargets, publicationReview, slugConflict } from './seoReview';
 
 const control='w-full min-w-0 rounded-xl border border-white/10 bg-[#1c1c1c] px-3 py-2.5 text-sm text-[#e9e9e9] outline-none focus:border-[#fff083]';
 const secondary='inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-4 py-2.5 text-sm hover:border-[#fff083] hover:text-[#fff083] disabled:opacity-50';
@@ -32,6 +33,7 @@ export function JournalAdminPanel({articles,onChange,library}:Props) {
   const [locale,setLocale]=useState<Locale>('en');
   const [draft,setDraft]=useState<Translation>(blankTranslation);
   const [preview,setPreview]=useState(false);
+  const [reviewOpen,setReviewOpen]=useState(false);
   const [editorTab,setEditorTab]=useState<'content'|'details'|'seo'>('content');
   const [sectionId,setSectionId]=useState<string|null>(null);
   const [error,setError]=useState('');
@@ -65,9 +67,10 @@ export function JournalAdminPanel({articles,onChange,library}:Props) {
     if(!editing)return;
     const slug=draft.slug.trim().normalize('NFC');
     if(!draft.title.trim()||!validSlug(slug,locale)){setError('عنوان و شناسه معتبر الزامی است.');return;}
-    if(articles.some(a=>a.id!==editing.id&&a.translations[locale]?.slug===slug)){setError('این شناسه در زبان انتخاب‌شده تکراری است.');return;}
+    if(slugConflict(articles,editing.id,locale,slug)){setError('این شناسه در زبان انتخاب‌شده تکراری است.');return;}
     if(status==='published'&&(!draft.excerpt.trim()||!draft.lead.trim()||!draft.sections.some(s=>sectionHasContent(s,library.resolve))||!library.resolve(draft.cover)||!draft.author.trim()||!draft.date)){setError('برای انتشار آزمایشی، خلاصه، مقدمه، متن بخش‌ها، تصویر محلی، نویسنده و تاریخ را تکمیل کنید.');return;}
-    if(status==='published'&&!window.confirm('انتشار فقط در محیط آزمایشی شبیه‌سازی می‌شود. ادامه می‌دهید؟'))return;
+    if(status==='published'&&publicationReview(draft,locale,editing.id,articles,library.resolve).some(item=>item.required&&!item.ok))return;
+    setReviewOpen(false);
     const saved:Translation={...draft,title:draft.title.trim(),slug,status,updatedAt:new Date().toISOString()};
     const next:DemoArticle={...editing,translations:{...editing.translations,[locale]:saved}};
     onChange(articles.some(a=>a.id===next.id)?articles.map(a=>a.id===next.id?next:a):[next,...articles]);
@@ -115,11 +118,7 @@ export function JournalAdminPanel({articles,onChange,library}:Props) {
   const dir=locale==='en'?'ltr':'rtl';
   const selectedSection=draft.sections.find(s=>s.id===sectionId)??draft.sections[0];
   const selectedIndex=selectedSection?draft.sections.indexOf(selectedSection):-1;
-  const checks=editorialChecks(draft,locale,library.resolve);
-  const linkChoices:LinkChoice[]=[
-    ...(['services','work','contact','about','journal'] as const).map((path)=>({label:path,href:'/'+locale+'/'+path})),
-    ...JOURNAL_ARTICLES.map(item=>({label:locale==='fa'?item.titleFa:item.titleEn,href:'/'+locale+'/journal/'+item.slug}))
-  ];
+  const linkChoices:LinkChoice[]=linkTargets(articles,locale,editing.id);
   return <div className="space-y-5">
     {demoNotice}
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -173,24 +172,14 @@ export function JournalAdminPanel({articles,onChange,library}:Props) {
           <MediaField library={library} value={draft.cover} onChange={value=>change('cover',value)} label="تصویر شاخص مقاله" ratio="21:9"/>
           <Field label="متن جایگزین تصویر"><input className={control} dir={dir} maxLength={300} value={draft.coverAlt} onChange={e=>change('coverAlt',e.target.value)}/></Field>
         </section>}
-        {editorTab==='seo'&&<><section className={panel+' space-y-4'}><h3 className="font-bold">تنظیمات SEO</h3>
-          <Field label="شناسه URL"><input className={control} dir="ltr" maxLength={120} value={draft.slug} onChange={e=>change('slug',e.target.value)}/></Field>
-          <button type="button" className={secondary+' w-full'} onClick={()=>change('slug',suggestSlug(draft.title,locale))}>ساخت شناسه از عنوان</button>
-          <Field label="عنوان SEO" hint={draft.seoTitle.length+' / 60 (راهنمای تقریبی)'}><input className={control} dir={dir} maxLength={200} value={draft.seoTitle} onChange={e=>change('seoTitle',e.target.value)}/></Field>
-          <Field label="توضیحات SEO" hint={draft.seoDescription.length+' / 160 (راهنمای تقریبی)'}><textarea className={control} dir={dir} maxLength={500} rows={3} value={draft.seoDescription} onChange={e=>change('seoDescription',e.target.value)}/></Field>
-          <div className="space-y-1 rounded-xl bg-[#1c1c1c] p-3" dir={dir}><p className="text-xs text-neutral-400">پیش‌نمایش تقریبی نتیجه جست‌وجو</p><p dir="ltr" className="break-all text-xs text-emerald-300">/{locale}/journal/{draft.slug||'…'}</p><p className="break-words text-base font-semibold text-blue-300">{draft.seoTitle||draft.title||'—'}</p><p className="break-words text-xs text-neutral-300">{draft.seoDescription||draft.excerpt||'—'}</p></div>
-        </section>
-        <section className={panel+' space-y-3'} aria-label="چک‌لیست محتوایی و SEO">
-          <div className="flex items-center justify-between gap-2"><h3 className="font-bold">آمادگی محتوا و SEO</h3><span className="text-sm text-[#fff083]">{checks.filter(c=>c.ok).length}/{checks.length}</span></div>
-          <div className="h-1.5 overflow-hidden rounded-full bg-white/10"><div className="h-full bg-[#fff083]" style={{width:(checks.filter(c=>c.ok).length/checks.length*100)+'%'}}/></div>
-          <ul className="space-y-2 text-sm">{checks.map(c=><li key={c.label} className="flex items-start gap-2"><span aria-hidden="true" className={c.ok?'text-emerald-300':'text-amber-200'}>{c.ok?'✓':'○'}</span><span>{c.label}<span className="sr-only">{c.ok?' — تکمیل شده':' — نیاز به بررسی'}</span></span></li>)}</ul>
-          <p className="text-xs leading-relaxed text-neutral-400">راهنمای ویرایشی است، نه امتیاز گوگل. ایندکس، کیفیت لینک و در دسترس بودن تصاویر در انتشار واقعی باید جداگانه بررسی شود.</p>
-        </section></>}
+        {editorTab==='seo'&&<SeoWorkspace key={editing.id+'-'+locale} draft={draft} locale={locale} id={editing.id} articles={articles} library={library} onChange={change}/>}
+
       </div>}
     </div>}
     <div className={panel+' sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 shadow-xl'}>
       <div className="flex flex-wrap items-center gap-2"><Status translation={editing.translations[locale]}/><span className="text-xs text-neutral-400">{dirty?'تغییرات ذخیره نشده':'بدون تغییر ذخیره‌نشده'}</span>{editing.translations[locale]?.status==='draft'&&<button type="button" className={secondary+' text-red-300'} onClick={removeTranslation}><Trash2 size={15}/>حذف ترجمه</button>}</div>
-      <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setPreview(p=>!p)}><Eye size={16}/>{preview?'ویرایش':'پیش‌نمایش'}</button><button type="button" className={secondary} onClick={()=>save('draft')}><FileText size={16}/>{editing.translations[locale]?.status==='published'?'بازگردانی به پیش‌نویس آزمایشی':'ذخیره پیش‌نویس'}</button><button type="button" className={primary} onClick={()=>save('published')}><Check size={16}/>انتشار آزمایشی</button></div>
+      <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setPreview(p=>!p)}><Eye size={16}/>{preview?'ویرایش':'پیش‌نمایش'}</button><button type="button" className={secondary} onClick={()=>save('draft')}><FileText size={16}/>{editing.translations[locale]?.status==='published'?'بازگردانی به پیش‌نویس آزمایشی':'ذخیره پیش‌نویس'}</button><button type="button" className={primary} onClick={()=>setReviewOpen(true)}><Check size={16}/>بررسی و انتشار آزمایشی</button></div>
     </div>
+    {reviewOpen&&<PublicationDialog items={publicationReview(draft,locale,editing.id,articles,library.resolve)} onClose={()=>setReviewOpen(false)} onConfirm={()=>save('published')}/>}
   </div>;
 }
