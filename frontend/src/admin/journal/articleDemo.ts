@@ -1,5 +1,8 @@
 import { JOURNAL_ARTICLES, type JournalArticle } from '../../features/journal/data/journalData';
 
+import { localImage, runText, safeHref, normalizeRuns, type BodyBlock } from '../../features/journal/editorialBody';
+export { localImage };
+
 // UI-only editorial model, not a proposed API or database schema.
 export type Locale = 'en' | 'fa';
 export type Category = JournalArticle['category'];
@@ -9,6 +12,7 @@ export const categories = [
 ] as const;
 export type Section = {
   id:string; heading:string; paragraphs:string; bullets:string;
+  blocks?:BodyBlock[];
   quote:string; citation:string;
   calloutType:''|'tip'|'insight'|'warning'; calloutTitle:string; calloutText:string;
 };
@@ -49,9 +53,32 @@ export function createDemoArticles():DemoArticle[] {
     return {id:'demo-copy-'+a.id,translations};
   });
 }
-export const localImage=(path:string)=>/^\/assets\/images\/[a-zA-Z0-9_/-]+\.(?:webp|png|jpe?g)$/i.test(path)?path:'';
+export function sectionBlocks(s:Section):BodyBlock[] {
+  return s.blocks ?? paragraphs(s.paragraphs).map((text,i)=>({id:s.id+'-p-'+i,kind:'paragraph',runs:[{text}]}));
+}
+export function sectionText(s:Section) {
+  return sectionBlocks(s).map(b=>b.kind==='paragraph'?runText(b.runs):b.caption).join('\n\n');
+}
+export function sectionHasContent(s:Section) {
+  return !!(sectionText(s).trim() || s.bullets.trim() || s.quote.trim() ||
+    (s.calloutType && s.calloutText.trim()) || sectionBlocks(s).some(b=>b.kind==='image'&&localImage(b.src)));
+}
+export function editorialChecks(t:Translation,locale:Locale) {
+  const blocks=t.sections.flatMap(sectionBlocks);
+  return [
+    {label:'عنوان و شناسه معتبر',ok:!!t.title.trim()&&validSlug(t.slug.trim().normalize('NFC'),locale)},
+    {label:'خلاصه و مقدمه',ok:!!t.excerpt.trim()&&!!t.lead.trim()},
+    {label:'متن مقاله و سرفصل‌ها',ok:t.sections.some(sectionHasContent)&&t.sections.some(s=>!!s.heading.trim())},
+    {label:'عنوان اختصاصی SEO',ok:!!t.seoTitle.trim()},
+    {label:'توضیحات اختصاصی SEO',ok:!!t.seoDescription.trim()},
+    {label:'تصویر شاخص و متن جایگزین',ok:!!localImage(t.cover)&&!!t.coverAlt.trim()},
+    {label:'تصاویر درون متن و متن جایگزین',ok:blocks.every(b=>b.kind!=='image'||!!localImage(b.src)&&!!b.alt.trim())},
+    {label:'حداقل یک لینک داخلی',ok:blocks.some(b=>b.kind==='paragraph'&&b.runs.some(r=>safeHref(r.href||'').startsWith('/')))},
+    {label:'نام نویسنده و تاریخ',ok:!!t.author.trim()&&!!t.date}
+  ];
+}
 export function wordCount(t:Translation) {
-  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,s.paragraphs,s.bullets,s.quote,s.citation,s.calloutType?s.calloutTitle:'',s.calloutType?s.calloutText:''])].join(' ').trim();
+  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,sectionText(s),s.bullets,s.quote,s.citation,s.calloutType?s.calloutTitle:'',s.calloutType?s.calloutText:''])].join(' ').trim();
   return words?words.split(/\s+/).length:0;
 }
 export function readingMinutes(t:Translation) {return Math.max(1,Math.ceil(wordCount(t)/200));}
@@ -61,7 +88,8 @@ export function toPreviewArticle(t:Translation, id:string):JournalArticle {
   const category=categories.find(c=>c[0]===t.category)||categories[0];
   const content:JournalArticle['contentEn']={lead:t.lead,sections:t.sections.map(s=>({
     headingId:'cms-'+s.id,heading:s.heading.trim()||undefined,
-    paragraphs:paragraphs(s.paragraphs),
+    paragraphs:s.blocks ? s.blocks.filter(b=>b.kind==='paragraph').map(b=>runText(b.runs)).filter(text=>text.trim()) : paragraphs(s.paragraphs),
+    ...(s.blocks ? {bodyBlocks:s.blocks.map(b=>b.kind==='paragraph'?{...b,runs:normalizeRuns(b.runs)}:{...b,src:localImage(b.src)})} : {}),
     ...(s.quote.trim()?{quote:{text:s.quote,citation:s.citation}}:{}),
     ...(s.calloutType&&s.calloutText.trim()?{callout:{type:s.calloutType,title:s.calloutTitle,text:s.calloutText}}:{}),
     ...(s.bullets.trim()?{bulletPoints:bullets(s.bullets)}:{})

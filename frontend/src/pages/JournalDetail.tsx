@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link, type LinkProps } from 'react-router-dom';
 import { useGlobalStore } from '../stores/globalStore';
+import { EditorialBody } from '../features/journal/components/EditorialBody';
 import { JOURNAL_ARTICLES, type JournalArticle } from '../features/journal/data/journalData';
 
 export default function JournalDetail() {
@@ -419,7 +420,7 @@ export function JournalArticleView({ article, isFa, preview }: {
                     </h2>
                   )}
 
-                  {section.paragraphs.map((para, pIdx) => (
+                  {section.bodyBlocks ? <EditorialBody blocks={section.bodyBlocks} preview={!!preview}/> : section.paragraphs.map((para, pIdx) => (
                     <p 
                       key={pIdx} 
                       className="mb-6 leading-relaxed text-neutral-700"
