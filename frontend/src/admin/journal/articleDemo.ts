@@ -23,7 +23,7 @@ export type Translation = {
   title:string; slug:string; excerpt:string; lead:string; sections:Section[];
   category:Category; author:string; authorRole:string; authorAvatar:string; authorBio:string; authorBadge:string;
   tags:string; cover:string; coverAlt:string; date:string; featured:boolean;
-  seoTitle:string; seoDescription:string; status:'draft'|'published'; updatedAt:string;
+  seoTitle:string; seoDescription:string; socialTitle:string; socialDescription:string; socialImage:string; socialImageAlt:string; status:'draft'|'published'; updatedAt:string;
 };
 export type DemoArticle = { id:string; translations:Partial<Record<Locale,Translation>> };
 export function blankSection():Section {
@@ -31,7 +31,7 @@ export function blankSection():Section {
 }
 export function blankTranslation():Translation {
   return {title:'',slug:'',excerpt:'',lead:'',sections:[],category:'DESIGN',author:'',authorRole:'',authorAvatar:'',authorBio:'',authorBadge:'',
-    tags:'',cover:'',coverAlt:'',date:'',featured:false,seoTitle:'',seoDescription:'',status:'draft',updatedAt:''};
+    tags:'',cover:'',coverAlt:'',date:'',featured:false,seoTitle:'',seoDescription:'',socialTitle:'',socialDescription:'',socialImage:'',socialImageAlt:'',status:'draft',updatedAt:''};
 }
 export function createDemoArticles():DemoArticle[] {
   // Clone the four existing static articles into the isolated mock archive.
