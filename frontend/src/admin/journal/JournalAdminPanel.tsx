@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Check, Eye, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { blankTranslation, blankSection, categories, editorialChecks, localImage, readingMinutes, sectionBlocks, sectionHasContent, suggestSlug, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
 import { RichParagraphEditor, type LinkChoice } from './RichParagraphEditor';
+import { JournalCallout } from '../../features/journal/components/JournalSectionExtras';
 import { ArticlePreview } from './ArticlePreview';
 import { newImage, newParagraph, type BodyBlock } from '../../features/journal/editorialBody';
 import { JOURNAL_ARTICLES } from '../../features/journal/data/journalData';
@@ -175,9 +176,15 @@ export function JournalAdminPanel({articles,onChange}:Props) {
           </details>
           <details className="rounded-xl border border-white/10 p-3">
             <summary className="cursor-pointer text-sm text-neutral-200">نکته برجسته{section.calloutType?' •':''}</summary>
-            <div className="mt-3 space-y-3"><Field label="نوع"><select className={control} value={section.calloutType} onChange={e=>editSection(section.id,{calloutType:e.target.value as Section['calloutType']})}><option value="">بدون نکته</option><option value="tip">Tip — راهنما</option><option value="insight">Insight — بینش</option><option value="warning">Warning — هشدار</option></select></Field>{section.calloutType&&<><Field label="عنوان نکته"><input className={control} dir={dir} maxLength={200} value={section.calloutTitle} onChange={e=>editSection(section.id,{calloutTitle:e.target.value})}/></Field><Field label="متن نکته"><textarea className={control} dir={dir} rows={3} maxLength={3000} value={section.calloutText} onChange={e=>editSection(section.id,{calloutText:e.target.value})}/></Field></>}</div>
+            <div className="mt-3 space-y-3"><Field label="نوع"><select className={control} value={section.calloutType} onChange={e=>editSection(section.id,{calloutType:e.target.value as Section['calloutType']})}><option value="">بدون نکته</option><option value="tip">Tip — راهنما</option><option value="insight">Insight — بینش</option><option value="warning">Warning — هشدار</option></select></Field>{section.calloutType&&<><Field label="عنوان نکته"><input className={control} dir={dir} maxLength={200} value={section.calloutTitle} onChange={e=>editSection(section.id,{calloutTitle:e.target.value})}/></Field><Field label="متن نکته"><textarea className={control} dir={dir} rows={3} maxLength={3000} value={section.calloutText} onChange={e=>editSection(section.id,{calloutText:e.target.value})}/></Field>
+              <div className="rounded-xl bg-[#e9e9e9] px-3 py-1" dir={dir}><JournalCallout isFa={locale==='fa'} callout={{type:section.calloutType,title:section.calloutTitle,text:section.calloutText||(locale==='fa'?'نمونه متن':'Example text')}}/></div></>}</div>
           </details>
-          <Field label="فهرست نکات" hint="هر نکته در یک خط."><textarea className={control} dir={dir} rows={3} maxLength={10000} value={section.bullets} onChange={e=>editSection(section.id,{bullets:e.target.value})}/></Field>
+          <div className="space-y-3 rounded-xl border border-white/10 p-3">
+            <h4 className="text-sm font-bold">فهرست نکات</h4>
+            <Field label="عنوان فهرست (اختیاری)"><input className={control} dir={dir} maxLength={200} value={section.bulletTitle} onChange={e=>editSection(section.id,{bulletTitle:e.target.value})}/></Field>
+            <Field label="توضیح پیش از فهرست (اختیاری)"><textarea className={control} dir={dir} rows={3} maxLength={3000} value={section.bulletIntro} onChange={e=>editSection(section.id,{bulletIntro:e.target.value})}/></Field>
+            <Field label="موارد فهرست" hint="هر نکته در یک خط. عنوان و توضیح فقط همراه فهرست نمایش داده می‌شوند."><textarea className={control} dir={dir} rows={3} maxLength={10000} value={section.bullets} onChange={e=>editSection(section.id,{bullets:e.target.value})}/></Field>
+          </div>
         </section>)}
         <button type="button" className={secondary+' w-full border-dashed'} onClick={()=>change('sections',[...draft.sections,blankSection()])}><Plus size={16}/>افزودن بخش</button>
       </div>

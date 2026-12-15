@@ -47,6 +47,8 @@ export interface JournalArticle {
         text: string;
       };
       bulletPoints?: string[];
+      bulletTitle?: string;
+      bulletIntro?: string;
     }[];
   };
   contentFa: {
@@ -66,6 +68,8 @@ export interface JournalArticle {
         text: string;
       };
       bulletPoints?: string[];
+      bulletTitle?: string;
+      bulletIntro?: string;
     }[];
   };
 }

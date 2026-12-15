@@ -114,3 +114,44 @@ test('preview renderer escapes text and never creates a live editorial link in p
   assert.ok(!html.includes('<a '));
   assert.ok(!html.includes('javascript:'));
 });
+
+test('list heading and introduction are optional, localized and counted only with items', () => {
+  const t=blankTranslation();
+  t.sections=[{...blankSection(),bulletTitle:'Key benefits',bulletIntro:'Here are three reasons',bullets:'Speed\nClarity\nFocus'}];
+  const section=toPreviewArticle(t,'test').contentEn.sections[0];
+  assert.equal(section.bulletTitle,'Key benefits');
+  assert.equal(section.bulletIntro,'Here are three reasons');
+  assert.deepEqual(section.bulletPoints,['Speed','Clarity','Focus']);
+  t.sections[0].bullets='  ';
+  const empty=toPreviewArticle(t,'test').contentEn.sections[0];
+  assert.equal(empty.bulletPoints,undefined);
+  assert.equal(empty.bulletTitle,undefined);
+  assert.equal(empty.bulletIntro,undefined);
+  const fa=blankTranslation();
+  fa.sections=[{...blankSection(),bulletTitle:'مزایا',bulletIntro:'توضیح فارسی',bullets:'سرعت'}];
+  assert.equal(toPreviewArticle(fa,'fa').contentFa.sections[0].bulletTitle,'مزایا');
+});
+
+test('callout variants render different colors, SVG icons and localized labels', async () => {
+  const { createElement } = await import('react');
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { JournalCallout, JournalBulletList } = await import('../src/features/journal/components/JournalSectionExtras');
+  const variants = [['tip','emerald','Tip','lightbulb'],['insight','sky','Insight','info'],['warning','amber','Warning','triangle-alert']] as const;
+  for (const [type,color,label,icon] of variants) {
+    const html=renderToStaticMarkup(createElement(JournalCallout,{isFa:false,callout:{type,title:'Example',text:'<b>Text</b>'}}));
+    assert.ok(html.includes('data-callout-type="'+type+'"'));
+    assert.ok(html.includes('border-'+color));
+    assert.ok(html.includes('aria-label="'+label+'"'));
+    assert.ok(html.includes('lucide-'+icon));
+    assert.ok(html.includes('&lt;b&gt;Text&lt;/b&gt;'));
+  }
+  const fa=renderToStaticMarkup(createElement(JournalCallout,{isFa:true,callout:{type:'warning',title:'',text:'نمونه'}}));
+  assert.ok(fa.includes('aria-label="هشدار"'));
+  const list=renderToStaticMarkup(createElement(JournalBulletList,{items:['Speed','Clarity'],title:'Benefits',intro:'Why it matters'}));
+  assert.ok(list.indexOf('Benefits')<list.indexOf('Why it matters'));
+  assert.ok(list.indexOf('Why it matters')<list.indexOf('<ul'));
+  assert.equal(renderToStaticMarkup(createElement(JournalBulletList,{items:[],title:'Empty'})),'');
+  const legacy=renderToStaticMarkup(createElement(JournalBulletList,{items:['Old item']}));
+  assert.ok(legacy.includes('Old item'));
+  assert.ok(!legacy.includes('<h3'));
+});

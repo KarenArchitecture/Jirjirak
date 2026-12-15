@@ -12,6 +12,7 @@ export const categories = [
 ] as const;
 export type Section = {
   id:string; heading:string; paragraphs:string; bullets:string;
+  bulletTitle:string; bulletIntro:string;
   blocks?:BodyBlock[];
   quote:string; citation:string;
   calloutType:''|'tip'|'insight'|'warning'; calloutTitle:string; calloutText:string;
@@ -24,7 +25,7 @@ export type Translation = {
 };
 export type DemoArticle = { id:string; translations:Partial<Record<Locale,Translation>> };
 export function blankSection():Section {
-  return {id:crypto.randomUUID(),heading:'',paragraphs:'',bullets:'',quote:'',citation:'',calloutType:'',calloutTitle:'',calloutText:''};
+  return {id:crypto.randomUUID(),heading:'',paragraphs:'',bullets:'',bulletTitle:'',bulletIntro:'',quote:'',citation:'',calloutType:'',calloutTitle:'',calloutText:''};
 }
 export function blankTranslation():Translation {
   return {title:'',slug:'',excerpt:'',lead:'',sections:[],category:'DESIGN',author:'',authorRole:'',authorAvatar:'',authorBio:'',authorBadge:'',
@@ -45,7 +46,7 @@ export function createDemoArticles():DemoArticle[] {
         tags:(fa?a.tagsFa:a.tagsEn).join(', '),cover:a.image,coverAlt:fa?a.titleFa:a.titleEn,
         date:new Date(a.dateEn+' UTC').toISOString().slice(0,10),featured:!!a.featured,status:'published',
         sections:content.sections.map((s,i)=>({id:s.headingId||'section-'+i,heading:s.heading||'',
-          paragraphs:s.paragraphs.join('\n\n'),bullets:(s.bulletPoints||[]).join('\n'),
+          paragraphs:s.paragraphs.join('\n\n'),bullets:(s.bulletPoints||[]).join('\n'),bulletTitle:s.bulletTitle||'',bulletIntro:s.bulletIntro||'',
           quote:s.quote?.text||'',citation:s.quote?.citation||'',
           calloutType:s.callout?.type||'',calloutTitle:s.callout?.title||'',calloutText:s.callout?.text||''}))
       };
@@ -78,7 +79,7 @@ export function editorialChecks(t:Translation,locale:Locale) {
   ];
 }
 export function wordCount(t:Translation) {
-  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,sectionText(s),s.bullets,s.quote,s.citation,s.calloutType?s.calloutTitle:'',s.calloutType?s.calloutText:''])].join(' ').trim();
+  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,sectionText(s),s.bullets,...(s.bullets.trim()?[s.bulletTitle,s.bulletIntro]:[]),s.quote,s.citation,s.calloutType?s.calloutTitle:'',s.calloutType?s.calloutText:''])].join(' ').trim();
   return words?words.split(/\s+/).length:0;
 }
 export function readingMinutes(t:Translation) {return Math.max(1,Math.ceil(wordCount(t)/200));}
@@ -92,7 +93,9 @@ export function toPreviewArticle(t:Translation, id:string):JournalArticle {
     ...(s.blocks ? {bodyBlocks:s.blocks.map(b=>b.kind==='paragraph'?{...b,runs:normalizeRuns(b.runs)}:{...b,src:localImage(b.src)})} : {}),
     ...(s.quote.trim()?{quote:{text:s.quote,citation:s.citation}}:{}),
     ...(s.calloutType&&s.calloutText.trim()?{callout:{type:s.calloutType,title:s.calloutTitle,text:s.calloutText}}:{}),
-    ...(s.bullets.trim()?{bulletPoints:bullets(s.bullets)}:{})
+    ...(s.bullets.trim()?{bulletPoints:bullets(s.bullets),
+      ...(s.bulletTitle.trim()?{bulletTitle:s.bulletTitle.trim()}:{}),
+      ...(s.bulletIntro.trim()?{bulletIntro:s.bulletIntro.trim()}:{})}:{})
   }))};
   const date=new Date(t.date+'T12:00:00Z');
   const validDate=!!t.date&&!Number.isNaN(date.getTime());

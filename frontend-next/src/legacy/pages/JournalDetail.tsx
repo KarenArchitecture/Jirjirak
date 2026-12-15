@@ -2,6 +2,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from '../navigation';
 import { useGlobalStore } from '../stores/globalStore';
+import { JournalCallout, JournalBulletList } from '../features/journal/components/JournalSectionExtras';
 import { useTranslation } from '../i18n/translations';
 import { JOURNAL_ARTICLES } from '../features/journal/data/journalData';
 
@@ -423,34 +424,11 @@ export default function JournalDetail({ slug }: { slug: string }) {
                     </figure>
                   )}
 
-                  {/* Insight Callout Box on Light Slab */}
-                  {section.callout && (
-                    <div className="my-8 p-6 rounded-2xl border border-amber-200 bg-amber-50/70 text-amber-950 flex items-start gap-4 shadow-sm">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-[#8f6b00] text-white font-bold">
-                        💡
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-bold uppercase tracking-wider mb-1 text-[#8f6b00]">
-                          {section.callout.title}
-                        </h4>
-                        <p className="text-sm leading-relaxed text-neutral-800">
-                          {section.callout.text}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                  {/* Typed editorial callout */}
+                  {section.callout && <JournalCallout callout={section.callout} isFa={isFa} />}
 
-                  {/* Bullet Points */}
-                  {section.bulletPoints && (
-                    <ul className="my-8 space-y-3 ps-2">
-                      {section.bulletPoints.map((bp, bIdx) => (
-                        <li key={bIdx} className="flex items-start gap-3">
-                          <span className="w-2 h-2 mt-2.5 rounded-full shrink-0 bg-[#8f6b00]" />
-                          <span className="text-neutral-700">{bp}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {/* Optional list heading and introduction */}
+                  <JournalBulletList items={section.bulletPoints} title={section.bulletTitle} intro={section.bulletIntro} />
                 </section>
               ))}
 
