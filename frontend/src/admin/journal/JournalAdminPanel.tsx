@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { ArrowRight, BookOpen, Check, Eye, FileText, Pencil, Plus, Search, Trash2 } from 'lucide-react';
-import { blankTranslation, blankSection, categories, editorialChecks, localImage, readingMinutes, sectionFlow, sectionHasContent, suggestSlug, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
+import { blankTranslation, blankSection, categories, editorialChecks, readingMinutes, sectionFlow, sectionHasContent, suggestSlug, validSlug, wordCount, type Category, type DemoArticle, type Locale, type Section, type Translation } from './articleDemo';
 import type { LinkChoice } from './RichParagraphEditor';
 import { SectionFlowEditor } from './SectionFlowEditor';
 import { ArticlePreview } from './ArticlePreview';
+import { MediaField } from './MediaPicker';
+import type { MediaLibrary } from './mediaLibrary';
 import { JOURNAL_ARTICLES } from '../../features/journal/data/journalData';
 
 const control='w-full min-w-0 rounded-xl border border-white/10 bg-[#1c1c1c] px-3 py-2.5 text-sm text-[#e9e9e9] outline-none focus:border-[#fff083]';
@@ -12,7 +14,7 @@ const primary='inline-flex items-center justify-center gap-2 rounded-xl bg-[#fff
 const panel='rounded-2xl border border-white/10 bg-[#2c2c2c] p-4 sm:p-5';
 const languages:Locale[]=['en','fa'];
 const languageName={en:'English',fa:'فارسی'};
-type Props={articles:DemoArticle[];onChange:(articles:DemoArticle[])=>void};
+type Props={articles:DemoArticle[];onChange:(articles:DemoArticle[])=>void;library:MediaLibrary};
 
 function Field({label,children,hint}:{label:string;children:ReactNode;hint?:string}) {
   return <label className="grid gap-2 text-sm text-neutral-300">{label}{children}{hint&&<small className="text-xs text-neutral-400">{hint}</small>}</label>;
@@ -22,7 +24,7 @@ function Status({translation}:{translation?:Translation}) {
     {!translation?'ایجاد نشده':translation.status==='published'?'انتشار آزمایشی':'پیش‌نویس'}
   </span>;
 }
-export function JournalAdminPanel({articles,onChange}:Props) {
+export function JournalAdminPanel({articles,onChange,library}:Props) {
   const [query,setQuery]=useState('');
   const [filter,setFilter]=useState<'all'|'draft'|'published'|'missing'>('all');
   const [localeFilter,setLocaleFilter]=useState<'all'|Locale>('all');
@@ -64,7 +66,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     const slug=draft.slug.trim().normalize('NFC');
     if(!draft.title.trim()||!validSlug(slug,locale)){setError('عنوان و شناسه معتبر الزامی است.');return;}
     if(articles.some(a=>a.id!==editing.id&&a.translations[locale]?.slug===slug)){setError('این شناسه در زبان انتخاب‌شده تکراری است.');return;}
-    if(status==='published'&&(!draft.excerpt.trim()||!draft.lead.trim()||!draft.sections.some(sectionHasContent)||!localImage(draft.cover)||!draft.author.trim()||!draft.date)){setError('برای انتشار آزمایشی، خلاصه، مقدمه، متن بخش‌ها، تصویر محلی، نویسنده و تاریخ را تکمیل کنید.');return;}
+    if(status==='published'&&(!draft.excerpt.trim()||!draft.lead.trim()||!draft.sections.some(s=>sectionHasContent(s,library.resolve))||!library.resolve(draft.cover)||!draft.author.trim()||!draft.date)){setError('برای انتشار آزمایشی، خلاصه، مقدمه، متن بخش‌ها، تصویر محلی، نویسنده و تاریخ را تکمیل کنید.');return;}
     if(status==='published'&&!window.confirm('انتشار فقط در محیط آزمایشی شبیه‌سازی می‌شود. ادامه می‌دهید؟'))return;
     const saved:Translation={...draft,title:draft.title.trim(),slug,status,updatedAt:new Date().toISOString()};
     const next:DemoArticle={...editing,translations:{...editing.translations,[locale]:saved}};
@@ -111,10 +113,9 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     </div>
   </div>;
   const dir=locale==='en'?'ltr':'rtl';
-  const localCover=localImage(draft.cover);
   const selectedSection=draft.sections.find(s=>s.id===sectionId)??draft.sections[0];
   const selectedIndex=selectedSection?draft.sections.indexOf(selectedSection):-1;
-  const checks=editorialChecks(draft,locale);
+  const checks=editorialChecks(draft,locale,library.resolve);
   const linkChoices:LinkChoice[]=[
     ...(['services','work','contact','about','journal'] as const).map((path)=>({label:path,href:'/'+locale+'/'+path})),
     ...JOURNAL_ARTICLES.map(item=>({label:locale==='fa'?item.titleFa:item.titleEn,href:'/'+locale+'/journal/'+item.slug}))
@@ -129,7 +130,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
     {error&&<div role="alert" className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{error}</div>}
     {notice&&<div role="status" className="rounded-xl bg-emerald-400/10 p-3 text-sm text-emerald-200">{notice}</div>}
     {preview?<div className="space-y-2">
-      <ArticlePreview key={editing.id+'-'+locale} draft={draft} id={editing.id} locale={locale}/>
+      <ArticlePreview key={editing.id+'-'+locale} draft={draft} id={editing.id} locale={locale} resolveImage={library.resolve}/>
     </div>:<div className="space-y-4">
       <nav aria-label="بخش‌های ویرایش مقاله" className="flex flex-wrap gap-2 rounded-xl border border-white/10 bg-[#282828] p-2">
         {([['content','۱. محتوا'],['details','۲. مشخصات و تصویر'],['seo','۳. SEO و بررسی نهایی']] as const).map(([key,label])=><button key={key} type="button" aria-pressed={editorTab===key} className={secondary+' flex-1 '+(editorTab===key?'!border-[#fff083] !text-[#fff083]':'')} onClick={()=>setEditorTab(key)}>{label}</button>)}
@@ -139,7 +140,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
         <Field label="عنوان مقاله"><input className={control+' text-lg font-semibold'} dir={dir} maxLength={200} value={draft.title} onChange={e=>change('title',e.target.value)}/></Field>
         <Field label="خلاصه"><textarea className={control} rows={3} dir={dir} maxLength={1000} value={draft.excerpt} onChange={e=>change('excerpt',e.target.value)}/></Field>
         <Field label="مقدمه مقاله"><textarea className={control} dir={dir} rows={4} maxLength={5000} value={draft.lead} onChange={e=>change('lead',e.target.value)}/></Field>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4"><h3 className="font-bold">بخش‌های مقاله</h3><span className="text-xs text-neutral-400">{wordCount(draft)} واژه · حدود {readingMinutes(draft)} دقیقه</span></div>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-4"><h3 className="font-bold">بخش‌های مقاله</h3><span className="text-xs text-neutral-400">{wordCount(draft,library.resolve)} واژه · حدود {readingMinutes(draft,library.resolve)} دقیقه</span></div>
         <p className="text-xs text-neutral-400">سرفصل‌ها به‌صورت خودکار فهرست مطالب را می‌سازند. هر بخش با قالب اصلی ژورنال نمایش داده می‌شود.</p>
         <div className="grid min-w-0 gap-4 xl:grid-cols-[220px_minmax(0,1fr)]">
           <aside className="space-y-2 self-start rounded-xl border border-white/10 bg-[#222] p-3">
@@ -154,7 +155,7 @@ export function JournalAdminPanel({articles,onChange}:Props) {
               <button type="button" aria-label="حذف بخش" className={secondary+' !px-2 !py-1 text-red-300'} onClick={()=>{if(window.confirm('این بخش حذف شود؟')){change('sections',draft.sections.filter(s=>s.id!==selectedSection.id));setSectionId(null);}}}><Trash2 size={15}/></button>
             </div></div>
             <Field label="سرفصل (اختیاری)"><input className={control} dir={dir} maxLength={200} value={selectedSection.heading} onChange={e=>editSection(selectedSection.id,{heading:e.target.value})}/></Field>
-            <SectionFlowEditor blocks={sectionFlow(selectedSection)} onChange={flow=>editSection(selectedSection.id,{flow})} locale={locale} choices={linkChoices}/>
+            <SectionFlowEditor blocks={sectionFlow(selectedSection)} onChange={flow=>editSection(selectedSection.id,{flow})} locale={locale} choices={linkChoices} library={library}/>
           </section>:<div className="flex min-h-48 items-center justify-center rounded-xl border border-dashed border-white/15 p-6 text-center text-sm text-neutral-400">برای شروع نوشتن یک بخش اضافه کنید.</div>}
         </div>
       </div>}
@@ -165,13 +166,11 @@ export function JournalAdminPanel({articles,onChange}:Props) {
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.featured} onChange={e=>change('featured',e.target.checked)}/>مقاله ویژه (آزمایشی)</label>
           <Field label="نویسنده"><input className={control} dir={dir} maxLength={160} value={draft.author} onChange={e=>change('author',e.target.value)}/></Field>
           <Field label="نقش حرفه‌ای نویسنده"><input className={control} dir={dir} maxLength={160} value={draft.authorRole} onChange={e=>change('authorRole',e.target.value)}/></Field>
-          <Field label="تصویر نویسنده (مسیر محلی)"><input className={control} dir="ltr" maxLength={2048} value={draft.authorAvatar} onChange={e=>change('authorAvatar',e.target.value)}/></Field>
-          {localImage(draft.authorAvatar)&&<img src={localImage(draft.authorAvatar)} alt={draft.author} className="h-16 w-16 rounded-full object-cover"/>}
+          <MediaField library={library} value={draft.authorAvatar} onChange={value=>change('authorAvatar',value)} label="تصویر نویسنده" ratio="1:1"/>
           <Field label="نشان نویسنده"><input className={control} dir={dir} maxLength={160} value={draft.authorBadge} onChange={e=>change('authorBadge',e.target.value)}/></Field>
           <Field label="معرفی نویسنده"><textarea className={control} dir={dir} rows={4} maxLength={2000} value={draft.authorBio} onChange={e=>change('authorBio',e.target.value)}/></Field>
           <Field label="برچسب‌ها" hint="با ویرگول جدا کنید."><input className={control} dir={dir} maxLength={500} value={draft.tags} onChange={e=>change('tags',e.target.value)}/></Field>
-          <Field label="مسیر تصویر نمونه" hint="فقط تصاویر محلی موجود؛ بارگذاری واقعی هنوز فعال نیست."><input className={control} dir="ltr" placeholder="/assets/images/…" maxLength={2048} value={draft.cover} onChange={e=>change('cover',e.target.value)}/></Field>
-          {localCover&&<img src={localCover} alt={draft.coverAlt} className="aspect-video w-full rounded-lg object-cover"/>}
+          <MediaField library={library} value={draft.cover} onChange={value=>change('cover',value)} label="تصویر شاخص مقاله" ratio="21:9"/>
           <Field label="متن جایگزین تصویر"><input className={control} dir={dir} maxLength={300} value={draft.coverAlt} onChange={e=>change('coverAlt',e.target.value)}/></Field>
         </section>}
         {editorTab==='seo'&&<><section className={panel+' space-y-4'}><h3 className="font-bold">تنظیمات SEO</h3>

@@ -2,8 +2,9 @@ import { useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Image as ImageIcon, Lightbulb, List, Plus, Quote, Text, Trash2 } from 'lucide-react';
 import { RichParagraphEditor, type LinkChoice } from './RichParagraphEditor';
 import { JournalCallout } from '../../features/journal/components/JournalSectionExtras';
-import { JOURNAL_ARTICLES } from '../../features/journal/data/journalData';
-import { blockText, insertBlock, localImage, moveBodyBlock, newBlock, type BodyBlock } from '../../features/journal/editorialBody';
+import { MediaField } from './MediaPicker';
+import type { MediaLibrary } from './mediaLibrary';
+import { blockText, insertBlock, moveBodyBlock, newBlock, type BodyBlock } from '../../features/journal/editorialBody';
 import type { Locale } from './articleDemo';
 
 const control='w-full min-w-0 rounded-xl border border-white/10 bg-[#1c1c1c] px-3 py-2.5 text-sm text-[#e9e9e9] outline-none focus:border-[#fff083]';
@@ -33,7 +34,7 @@ function Insertion({onAdd,position}:{onAdd:(kind:BodyBlock['kind'])=>void;positi
   </div>;
 }
 
-export function SectionFlowEditor({blocks,onChange,locale,choices}:{blocks:BodyBlock[];onChange:(blocks:BodyBlock[])=>void;locale:Locale;choices:LinkChoice[]}){
+export function SectionFlowEditor({blocks,onChange,locale,choices,library}:{blocks:BodyBlock[];onChange:(blocks:BodyBlock[])=>void;locale:Locale;choices:LinkChoice[];library:MediaLibrary}){
   const [expanded,setExpanded]=useState<string|null>(null);
   const dir=locale==='fa'?'rtl':'ltr';
   function add(index:number,kind:BodyBlock['kind']){
@@ -51,7 +52,7 @@ export function SectionFlowEditor({blocks,onChange,locale,choices}:{blocks:BodyB
     {blocks.map((block,index)=>{
       const spec=kinds.find(k=>k.kind===block.kind)!;
       const Icon=spec.Icon,open=expanded===block.id;
-      const summary=block.kind==='image'?(block.caption||block.alt||block.src):blockText(block);
+      const summary=block.kind==='image'?(block.caption||block.alt||library.assets.find(a=>a.ref===block.src)?.name||block.src):blockText(block);
       return <div key={block.id} className="space-y-2">
         <div className={'overflow-hidden rounded-xl border bg-[#222] '+(open?'border-[#fff083]/45':'border-white/10')}>
           <div className="flex items-center gap-2 p-2 sm:p-3">
@@ -67,9 +68,7 @@ export function SectionFlowEditor({blocks,onChange,locale,choices}:{blocks:BodyB
           {open&&<div className="space-y-4 border-t border-white/10 p-3 sm:p-4">
             {block.kind==='paragraph'&&<RichParagraphEditor runs={block.runs} dir={dir} choices={choices} onChange={runs=>update({...block,runs})}/>}
             {block.kind==='image'&&<>
-              <Field label="انتخاب تصویر موجود"><select className={control} dir="ltr" value={JOURNAL_ARTICLES.some(a=>a.image===block.src)?block.src:''} onChange={e=>{if(e.target.value)update({...block,src:e.target.value});}}><option value="">انتخاب از تصاویر ژورنال…</option>{JOURNAL_ARTICLES.map(a=><option key={a.id} value={a.image}>{a.titleEn}</option>)}</select></Field>
-              <Field label="مسیر تصویر محلی"><input className={control} dir="ltr" maxLength={2048} placeholder="/assets/images/…" value={block.src} onChange={e=>update({...block,src:e.target.value})}/></Field>
-              {localImage(block.src)&&<img src={localImage(block.src)} alt={block.alt} className="max-h-56 w-full rounded-lg object-contain" loading="lazy"/>}
+              <MediaField library={library} value={block.src} onChange={src=>update({...block,src})} label="تصویر درون متن" ratio="original"/>
               <Field label="متن جایگزین تصویر"><input className={control} dir={dir} maxLength={300} value={block.alt} onChange={e=>update({...block,alt:e.target.value})}/></Field>
               <Field label="شرح تصویر"><input className={control} dir={dir} maxLength={500} value={block.caption} onChange={e=>update({...block,caption:e.target.value})}/></Field>
             </>}

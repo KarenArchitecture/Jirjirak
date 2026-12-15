@@ -68,39 +68,39 @@ export function sectionFlow(s:Section):BodyBlock[] {
   if(s.bullets.trim())result.push({id:s.id+'-legacy-list',kind:'list',title:s.bulletTitle,intro:s.bulletIntro,items:bullets(s.bullets)});
   return result;
 }
-export function sectionText(s:Section) {
-  return sectionFlow(s).map(blockText).join('\n\n');
+export function sectionText(s:Section,resolveImage=localImage) {
+  return sectionFlow(s).map(b=>blockText(b,resolveImage)).join('\n\n');
 }
-export function sectionHasContent(s:Section) {
-  return sectionFlow(s).some(b=>!!blockText(b).trim()||(b.kind==='image'&&!!localImage(b.src)));
+export function sectionHasContent(s:Section,resolveImage=localImage) {
+  return sectionFlow(s).some(b=>!!blockText(b,resolveImage).trim()||(b.kind==='image'&&!!resolveImage(b.src)));
 }
-export function editorialChecks(t:Translation,locale:Locale) {
+export function editorialChecks(t:Translation,locale:Locale,resolveImage=localImage) {
   const blocks=t.sections.flatMap(sectionFlow);
   return [
     {label:'عنوان و شناسه معتبر',ok:!!t.title.trim()&&validSlug(t.slug.trim().normalize('NFC'),locale)},
     {label:'خلاصه و مقدمه',ok:!!t.excerpt.trim()&&!!t.lead.trim()},
-    {label:'متن مقاله و سرفصل‌ها',ok:t.sections.some(sectionHasContent)&&t.sections.some(s=>!!s.heading.trim())},
+    {label:'متن مقاله و سرفصل‌ها',ok:t.sections.some(s=>sectionHasContent(s,resolveImage))&&t.sections.some(s=>!!s.heading.trim())},
     {label:'عنوان اختصاصی SEO',ok:!!t.seoTitle.trim()},
     {label:'توضیحات اختصاصی SEO',ok:!!t.seoDescription.trim()},
-    {label:'تصویر شاخص و متن جایگزین',ok:!!localImage(t.cover)&&!!t.coverAlt.trim()},
-    {label:'تصاویر درون متن و متن جایگزین',ok:blocks.every(b=>b.kind!=='image'||!!localImage(b.src)&&!!b.alt.trim())},
+    {label:'تصویر شاخص و متن جایگزین',ok:!!resolveImage(t.cover)&&!!t.coverAlt.trim()},
+    {label:'تصاویر درون متن و متن جایگزین',ok:blocks.every(b=>b.kind!=='image'||!!resolveImage(b.src)&&!!b.alt.trim())},
     {label:'حداقل یک لینک داخلی',ok:blocks.some(b=>b.kind==='paragraph'&&b.runs.some(r=>safeHref(r.href||'').startsWith('/')))},
     {label:'نام نویسنده و تاریخ',ok:!!t.author.trim()&&!!t.date}
   ];
 }
-export function wordCount(t:Translation) {
-  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,sectionText(s)])].join(' ').trim();
+export function wordCount(t:Translation,resolveImage=localImage) {
+  const words=[t.lead,...t.sections.flatMap(s=>[s.heading,sectionText(s,resolveImage)])].join(' ').trim();
   return words?words.split(/\s+/).length:0;
 }
-export function readingMinutes(t:Translation) {return Math.max(1,Math.ceil(wordCount(t)/200));}
+export function readingMinutes(t:Translation,resolveImage=localImage) {return Math.max(1,Math.ceil(wordCount(t,resolveImage)/200));}
 const paragraphs=(value:string)=>value.split(/\n\s*\n/).map(s=>s.trim()).filter(Boolean);
 const bullets=(value:string)=>value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
-export function toPreviewArticle(t:Translation, id:string):JournalArticle {
+export function toPreviewArticle(t:Translation, id:string,resolveImage=localImage):JournalArticle {
   const category=categories.find(c=>c[0]===t.category)||categories[0];
   const content:JournalArticle['contentEn']={lead:t.lead,sections:t.sections.map(s=>({
     headingId:'cms-'+s.id,heading:s.heading.trim()||undefined,
     paragraphs:sectionBlocks(s).filter(b=>b.kind==='paragraph').map(b=>runText(b.runs)).filter(text=>text.trim()),
-    ...((s.flow!==undefined||s.blocks!==undefined)?{bodyBlocks:sectionFlow(s).map(cleanBlock)}:{}),
+    ...((s.flow!==undefined||s.blocks!==undefined)?{bodyBlocks:sectionFlow(s).map(b=>cleanBlock(b,resolveImage))}:{}),
     ...(s.flow===undefined&&s.quote.trim()?{quote:{text:s.quote,citation:s.citation}}:{}),
     ...(s.flow===undefined&&s.calloutType&&s.calloutText.trim()?{callout:{type:s.calloutType,title:s.calloutTitle,text:s.calloutText}}:{}),
     ...(s.flow===undefined&&s.bullets.trim()?{bulletPoints:bullets(s.bullets),
@@ -111,10 +111,10 @@ export function toPreviewArticle(t:Translation, id:string):JournalArticle {
   const validDate=!!t.date&&!Number.isNaN(date.getTime());
   return {id,slug:t.slug,category:t.category,categoryLabelEn:category[1],categoryLabelFa:category[2],
     titleEn:t.title||'Untitled',titleFa:t.title||'بدون عنوان',excerptEn:t.excerpt,excerptFa:t.excerpt,
-    readTimeEn:readingMinutes(t)+' min read',readTimeFa:readingMinutes(t).toLocaleString('fa-IR')+' دقیقه مطالعه',
+    readTimeEn:readingMinutes(t,resolveImage)+' min read',readTimeFa:readingMinutes(t,resolveImage).toLocaleString('fa-IR')+' دقیقه مطالعه',
     dateEn:validDate?date.toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}):'Unscheduled',
     dateFa:validDate?date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'}):'بدون تاریخ',
-    featured:t.featured,image:localImage(t.cover),author:{nameEn:t.author,nameFa:t.author,roleEn:t.authorRole,roleFa:t.authorRole,avatar:localImage(t.authorAvatar)},
+    featured:t.featured,image:resolveImage(t.cover),author:{nameEn:t.author,nameFa:t.author,roleEn:t.authorRole,roleFa:t.authorRole,avatar:resolveImage(t.authorAvatar)},
     tagsEn:t.tags.split(/[,،]/).map(s=>s.trim()).filter(Boolean),tagsFa:t.tags.split(/[,،]/).map(s=>s.trim()).filter(Boolean),
     headings:t.sections.filter(s=>s.heading.trim()).map(s=>({id:'cms-'+s.id,titleEn:s.heading,titleFa:s.heading})),
     contentEn:content,contentFa:content};

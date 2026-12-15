@@ -9,11 +9,11 @@ export const PREVIEW_ACK='jirjirak-journal-preview-ack';
 export type PreviewPayload = {
   article: JournalArticle; locale: Locale; coverAlt: string; dateIso: string; authorBio: string; authorBadge: string;
 };
-export function ArticlePreview({draft,id,locale}:{draft:Translation;id:string;locale:Locale}) {
+export function ArticlePreview({draft,id,locale,resolveImage}:{draft:Translation;id:string;locale:Locale;resolveImage:(ref:string)=>string}) {
   const iframe=useRef<HTMLIFrameElement>(null);
   const [device,setDevice]=useState<'desktop'|'tablet'|'mobile'>('desktop');
   const [ready,setReady]=useState(false);
-  const payload=useMemo<PreviewPayload>(()=>({article:toPreviewArticle(draft,id),locale,coverAlt:draft.coverAlt,dateIso:draft.date,authorBio:draft.authorBio,authorBadge:draft.authorBadge}),[draft,id,locale]);
+  const payload=useMemo<PreviewPayload>(()=>({article:toPreviewArticle(draft,id,resolveImage),locale,coverAlt:draft.coverAlt,dateIso:draft.date,authorBio:draft.authorBio,authorBadge:draft.authorBadge}),[draft,id,locale,resolveImage]);
   useEffect(()=>{
     function receive(event:MessageEvent){
       if(event.origin!==window.location.origin||event.source!==iframe.current?.contentWindow)return;

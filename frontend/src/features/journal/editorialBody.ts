@@ -28,19 +28,19 @@ export function moveBodyBlock(blocks:BodyBlock[], index:number, delta:number):Bo
   [next[index],next[target]]=[next[target],next[index]];
   return next;
 }
-export function blockText(block:BodyBlock):string {
+export function blockText(block:BodyBlock,resolveImage=localImage):string {
   switch(block.kind){
     case 'paragraph': return runText(block.runs);
-    case 'image': return localImage(block.src)?block.caption:'';
+    case 'image': return resolveImage(block.src)?block.caption:'';
     case 'quote': return block.text.trim()?[block.text,block.citation].join(' '):'';
     case 'callout': return block.text.trim()?[block.title,block.text].join(' '):'';
     case 'list': return block.items.some(item=>item.trim())?[block.title,block.intro,...block.items].join(' '):'';
   }
 }
-export function cleanBlock(block:BodyBlock):BodyBlock {
+export function cleanBlock(block:BodyBlock,resolveImage=localImage):BodyBlock {
   switch(block.kind){
     case 'paragraph': return {...block,runs:normalizeRuns(block.runs)};
-    case 'image': return {...block,src:localImage(block.src)};
+    case 'image': return {...block,src:resolveImage(block.src)};
     case 'list': return {...block,items:block.items.map(item=>item.trim()).filter(Boolean)};
     default: return {...block};
   }
@@ -48,6 +48,14 @@ export function cleanBlock(block:BodyBlock):BodyBlock {
 
 export function localImage(path: string) {
   return /^\/assets\/images\/[a-zA-Z0-9_/-]+\.(?:webp|png|jpe?g)$/i.test(path) ? path : '';
+}
+
+// Object URLs are allowed only in the same-origin, in-memory admin preview.
+export function previewImage(path:string,origin:string){
+  if(localImage(path))return path;
+  const prefix='blob:'+origin+'/';
+  if(!path.startsWith(prefix))return '';
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(path.slice(prefix.length))?path:'';
 }
 
 // Only localized public URLs or HTTPS links. No schemes such as javascript: or data:,

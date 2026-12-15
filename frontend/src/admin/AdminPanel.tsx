@@ -2,6 +2,7 @@ import { AdminSidebar, adminTabLabel, type AdminTab } from './AdminSidebar';
 import { IntakePanel } from './IntakePanel';
 import { JournalAdminPanel } from './journal/JournalAdminPanel';
 import { createDemoArticles } from './journal/articleDemo';
+import { useMediaLibrary } from './journal/mediaLibrary';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, FolderKanban, Image, LayoutDashboard, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
@@ -17,6 +18,7 @@ const fieldClass='mt-2 w-full rounded-xl border border-white/10 bg-[#1c1c1c] px-
 export default function AdminPanel(){
  const [tab, setTab] = useState<AdminTab>('projects');
  const [demoArticles, setDemoArticles] = useState(createDemoArticles);
+ const journalMedia = useMediaLibrary();
  const [projects,setProjects]=useState<Project[]>([]),[busy,setBusy]=useState(false);
  const [error,setError]=useState(''),[query,setQuery]=useState(''),[filter,setFilter]=useState('all');
  const [editing,setEditing]=useState<Project|null|undefined>(undefined),[draft,setDraft]=useState<Draft>(blank),[saving,setSaving]=useState(false),[uploading,setUploading]=useState(false);
@@ -77,7 +79,7 @@ export default function AdminPanel(){
    <AdminSidebar tab={tab} onSelect={setTab} />
    <main className="lg:mr-64"><header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#222]/90 px-5 py-4 backdrop-blur-xl sm:px-8"><div><small className="text-[#b3a85c]">مدیریت وب‌سایت</small><h1 className="font-bold">{adminTabLabel(tab)}</h1></div><Link to="/" className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm transition-colors hover:border-[#fff083] hover:text-[#fff083]" title="صفحه اصلی"><img src="/favicon.svg" alt="" className="h-5 w-5 object-contain"/>صفحه اصلی</Link></header>
    <section className="mx-auto max-w-7xl space-y-7 p-5 sm:p-8">
-     {tab === 'journal' ? <JournalAdminPanel articles={demoArticles} onChange={setDemoArticles} /> : tab !== 'projects' ? <IntakePanel key={tab} tab={tab} /> : <>
+     {tab === 'journal' ? <JournalAdminPanel articles={demoArticles} onChange={setDemoArticles} library={journalMedia} /> : tab !== 'projects' ? <IntakePanel key={tab} tab={tab} /> : <>
      {error&&<div className="flex items-center justify-between rounded-xl border border-red-400/20 bg-red-400/10 px-4 py-3 text-sm text-red-200">{error}<button onClick={()=>setError('')}><X size={16}/></button></div>}
      <div className="grid gap-4 sm:grid-cols-3"><Stat icon={<FolderKanban/>} label="کل پروژه‌ها" n={projects.length}/><Stat icon={<Check/>} label="منتشرشده" n={projects.filter(p=>p.isPublished).length}/><Stat icon={<LayoutDashboard/>} label="پیش‌نویس" n={projects.filter(p=>!p.isPublished).length}/></div>
      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-sm text-neutral-400">نمونه‌کارها و اطلاعات قابل نمایش سایت را مدیریت کنید.</p><h2 className="mt-1 text-2xl font-bold">آرشیو پروژه‌ها</h2></div><button onClick={()=>edit()} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#fff083] px-5 py-3 font-bold text-[#222] hover:bg-white"><Plus size={18}/>افزودن پروژه</button></div>
