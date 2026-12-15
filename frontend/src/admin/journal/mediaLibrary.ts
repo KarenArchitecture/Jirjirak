@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { localImage } from '../../features/journal/editorialBody';
-export type MediaAsset = { ref:string; name:string; bytes:number; group:string; width?:number; height?:number; url?:string; blob?:Blob };
+export type MediaAsset = { ref:string; name:string; bytes:number; group:string; width?:number; height?:number; url?:string; blob?:Blob; reusable?:boolean };
 export const bundledMedia:MediaAsset[] = [
   {
     "ref": "/assets/images/departments/Academy-Learning-Hub.webp",
@@ -143,26 +143,52 @@ export const bundledMedia:MediaAsset[] = [
 ];
 export const MAX_MEDIA_COUNT=24;
 export const MAX_MEDIA_BYTES=24*1024*1024;
-export type MediaLibrary = { assets:MediaAsset[]; resolve:(ref:string)=>string; add:(blob:Blob,name:string,width:number,height:number)=>MediaAsset };
+// Library visibility is separate from ownership of an image used by an article.
+export function visibleMedia(imported:MediaAsset[],hiddenBundled:ReadonlySet<string>){
+  return [...imported.filter(a=>a.reusable),...bundledMedia.filter(a=>!hiddenBundled.has(a.ref))];
+}
+export function setReusableMedia(imported:MediaAsset[],ref:string,reusable:boolean){
+  return imported.map(a=>a.ref===ref?{...a,reusable}:a);
+}
+export type MediaLibrary = {
+  assets:MediaAsset[];
+  resolve:(ref:string)=>string;
+  lookup:(ref:string)=>MediaAsset|undefined;
+  add:(blob:Blob,name:string,width:number,height:number,reusable:boolean)=>MediaAsset;
+  setReusable:(ref:string,reusable:boolean)=>void;
+};
 
 export function useMediaLibrary():MediaLibrary {
   const entries=useRef<MediaAsset[]>([]);
   const [assets,setAssets]=useState<MediaAsset[]>([]);
+  const [hiddenBundled,setHiddenBundled]=useState<Set<string>>(()=>new Set());
   const alive=useRef(true);
   useEffect(()=>{
     alive.current=true;
     return()=>{alive.current=false;for(const item of entries.current)if(item.url)URL.revokeObjectURL(item.url);entries.current=[];};
   },[]);
+  function lookup(ref:string){
+    return entries.current.find(item=>item.ref===ref)||bundledMedia.find(item=>item.ref===ref);
+  }
   function resolve(ref:string){
     return localImage(ref)||entries.current.find(item=>item.ref===ref)?.url||'';
   }
-  function add(blob:Blob,name:string,width:number,height:number){
+  function setReusable(ref:string,reusable:boolean){
+    if(!alive.current)return;
+    if(entries.current.some(a=>a.ref===ref)){
+      entries.current=setReusableMedia(entries.current,ref,reusable);
+      setAssets(entries.current);
+    }else if(bundledMedia.some(a=>a.ref===ref)){
+      setHiddenBundled(old=>{const next=new Set(old);if(reusable)next.delete(ref);else next.add(ref);return next;});
+    }
+  }
+  function add(blob:Blob,name:string,width:number,height:number,reusable:boolean){
     if(!alive.current)throw new Error('Media library closed');
     if(blob.type!=='image/webp'||!blob.size)throw new Error('WebP encoding failed');
     if(entries.current.length>=MAX_MEDIA_COUNT||entries.current.reduce((sum,a)=>sum+a.bytes,0)+blob.size>MAX_MEDIA_BYTES)
-      throw new Error('کتابخانه موقت پر است (۲۴ تصویر یا ۲۴ مگابایت). تصویر کوچک‌تری انتخاب کنید.');
-    const item:MediaAsset={ref:'media:'+crypto.randomUUID(),name,bytes:blob.size,group:'imported',width,height,url:URL.createObjectURL(blob),blob};
+      throw new Error('فضای موقت تصاویر پر است (۲۴ تصویر یا ۲۴ مگابایت).');
+    const item:MediaAsset={ref:'media:'+crypto.randomUUID(),name,bytes:blob.size,group:'imported',width,height,url:URL.createObjectURL(blob),blob,reusable};
     entries.current=[...entries.current,item];setAssets(entries.current);return item;
   }
-  return {assets:[...assets,...bundledMedia],resolve,add};
+  return {assets:visibleMedia(assets,hiddenBundled),resolve,lookup,add,setReusable};
 }

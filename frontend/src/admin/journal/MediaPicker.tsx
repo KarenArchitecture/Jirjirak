@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Image as ImageIcon, Search, Upload, X, Crop, Check } from 'lucide-react';
+import { Image as ImageIcon, Search, Upload, X, Crop, Check, Library, Trash2 } from 'lucide-react';
 import { cropGeometry, fileSize, type CropRatio, type CropSettings } from './mediaGeometry';
 import { decodeMedia, drawCrop, encodeWebP } from './mediaProcessing';
 import type { MediaLibrary } from './mediaLibrary';
@@ -47,7 +47,7 @@ export function MediaPicker({library,value,onSelect,defaultRatio,onClose}:Props)
   }
   function backToLibrary(){generation.current++;bitmapRef.current?.close();bitmapRef.current=null;setSource(null);setBusy(false);setError('');}
   async function cropExisting(){
-    const item=library.assets.find(a=>a.ref===selected);
+    const item=library.lookup(selected);
     if(!item||busy)return;
     const ticket=++generation.current;setBusy(true);setError('');
     try{
@@ -61,19 +61,21 @@ export function MediaPicker({library,value,onSelect,defaultRatio,onClose}:Props)
       if(ticket===generation.current)await importFile(blob,item.name);
     }catch(e){if(ticket===generation.current){setError(e instanceof Error?e.message:'تصویر موجود نیست.');setBusy(false);}}
   }
-  async function finish(){
+  async function finish(reusable:boolean,apply:boolean){
     if(!bitmapRef.current||!source||busy)return;
     const ticket=++generation.current;setBusy(true);setError('');
     try{
       const result=await encodeWebP(bitmapRef.current,settings,quality);
       if(ticket!==generation.current)return;
-      const item=library.add(result.blob,source.name.replace(/\.[^.]+$/,'')+'-optimized.webp',result.width,result.height);
-      onSelect(item.ref);onClose();
+      const item=library.add(result.blob,source.name.replace(/\.[^.]+$/,'')+'-optimized.webp',result.width,result.height,reusable);
+      if(apply){onSelect(item.ref);onClose();}
+      else{backToLibrary();setSelected(item.ref);setGroup('all');setQuery('');}
     }catch(e){if(ticket===generation.current)setError(e instanceof Error?e.message:'بهینه‌سازی انجام نشد.');}
     finally{if(ticket===generation.current)setBusy(false);}
   }
-  const item=library.assets.find(a=>a.ref===selected);
+  const item=library.lookup(selected);
   const selectedUrl=library.resolve(selected);
+  const listed=library.assets.some(a=>a.ref===selected);
   const visible=library.assets.filter(a=>(group==='all'||a.group===group)&&a.name.toLowerCase().includes(query.trim().toLowerCase()));
   const geometry=source?cropGeometry(source.width,source.height,settings):null;
   return <dialog ref={dialog} aria-labelledby={titleId} dir="rtl" data-lenis-prevent className="m-auto max-h-[92dvh] w-[min(940px,95vw)] max-w-none overflow-y-auto rounded-2xl border border-white/15 bg-[#252525] p-0 text-[#e9e9e9] shadow-2xl backdrop:bg-black/75"
@@ -85,8 +87,8 @@ export function MediaPicker({library,value,onSelect,defaultRatio,onClose}:Props)
     <div className="space-y-4 p-4 sm:p-5">
       {error&&<div role="alert" className="rounded-xl bg-red-400/10 p-3 text-sm text-red-200">{error}</div>}
       {source&&geometry?<div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_260px]">
-        <div className="space-y-3">
-          <div className="flex min-h-48 items-center justify-center rounded-xl border border-white/10 bg-[#181818] p-3"><canvas ref={canvas} role="img" aria-label="پیش‌نمایش برش تصویر" className="max-h-[50vh] max-w-full object-contain"/></div>
+        <div className="min-w-0 space-y-3">
+          <div className="flex h-[clamp(200px,40vh,380px)] w-full min-w-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#181818] p-3"><canvas ref={canvas} role="img" aria-label="پیش‌نمایش برش تصویر" className="block h-full w-full min-w-0 object-contain"/></div>
           <p className="break-all text-xs text-neutral-400" dir="ltr">{source.name} · {source.width} × {source.height} · {fileSize(source.bytes)}</p>
           <p className="text-sm text-[#fff083]" dir="ltr">WebP · {geometry.outWidth} × {geometry.outHeight}</p>
           <p className="text-xs text-neutral-400">حجم فایل خروجی پس از تبدیل مشخص می‌شود. برش روی یک نسخه جدید انجام می‌شود.</p>
@@ -116,17 +118,18 @@ export function MediaPicker({library,value,onSelect,defaultRatio,onClose}:Props)
         <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_220px]">
           <div className="grid max-h-[370px] grid-cols-2 gap-2 overflow-y-auto sm:grid-cols-3" data-lenis-prevent>
             {visible.map(a=><button type="button" key={a.ref} aria-pressed={selected===a.ref} disabled={busy} className={'overflow-hidden rounded-xl border text-start '+(selected===a.ref?'border-[#fff083] bg-[#fff083]/5':'border-white/10 hover:border-white/40')} onClick={()=>{setSelected(a.ref);setDimensions(null);}}>
-              <img src={library.resolve(a.ref)} alt="" loading="lazy" className="aspect-video w-full bg-[#181818] object-cover"/>
+              <div className="aspect-video w-full overflow-hidden bg-[#181818]"><img src={library.resolve(a.ref)} alt="" loading="lazy" className="block h-full w-full object-cover"/></div>
               <span className="block truncate p-2 text-xs" dir="ltr">{a.name}</span><span className="block px-2 pb-2 text-xs text-neutral-400" dir="ltr">{fileSize(a.bytes)}</span>
             </button>)}
             {!visible.length&&<p className="col-span-full p-4 text-sm text-neutral-400">تصویری یافت نشد.</p>}
           </div>
-          <aside className="space-y-2 rounded-xl border border-white/10 p-3">
-            {selectedUrl?<><img src={selectedUrl} alt="" className="max-h-44 w-full rounded-lg object-contain" onLoad={e=>setDimensions({ref:selected,width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/>
+          <aside className="min-w-0 space-y-2 rounded-xl border border-white/10 p-3">
+            {selectedUrl?<><div className="h-44 w-full overflow-hidden rounded-lg bg-[#181818]"><img key={selected} src={selectedUrl} alt="" className="block h-full w-full object-contain" onLoad={e=>setDimensions({ref:selected,width:e.currentTarget.naturalWidth,height:e.currentTarget.naturalHeight})}/></div>
               <p className="break-all text-xs" dir="ltr">{item?.name||selected}</p>
               {dimensions?.ref===selected&&<p className="text-xs text-neutral-400" dir="ltr">{dimensions.width} × {dimensions.height} px</p>}
               {item&&<p className="text-xs text-neutral-400" dir="ltr">{fileSize(item.bytes)}</p>}
-              {item&&<button type="button" disabled={busy} className={secondary+' w-full'} onClick={()=>void cropExisting()}><Crop size={15}/>برش / بهینه‌سازی</button>}
+              {item&&<><button type="button" disabled={busy} className={secondary+' w-full'} onClick={()=>void cropExisting()}><Crop size={15}/>برش / بهینه‌سازی</button>
+              <button type="button" disabled={busy} className={secondary+' w-full'} onClick={()=>{if(!listed||window.confirm('از کتابخانه حذف شود؟ تصاویر مقاله‌های فعلی حفظ می‌شوند.'))library.setReusable(selected,!listed);}}>{listed?<Trash2 size={15}/>:<Library size={15}/>} {listed?'حذف از کتابخانه':'افزودن به کتابخانه'}</button></>}
             </>:<div className="py-8 text-center text-xs text-neutral-400"><ImageIcon className="mx-auto mb-2"/>یک تصویر انتخاب کنید</div>}
           </aside>
         </div>
@@ -134,7 +137,7 @@ export function MediaPicker({library,value,onSelect,defaultRatio,onClose}:Props)
       {busy&&<p role="status" className="text-sm text-[#fff083]">در حال پردازش تصویر…</p>}
     </div>
     <footer className="sticky bottom-0 flex flex-wrap justify-end gap-2 border-t border-white/10 bg-[#252525] p-4">
-      {source?<><button type="button" className={secondary} disabled={busy} onClick={backToLibrary}>بازگشت به کتابخانه</button><button type="button" className={primary} disabled={busy} onClick={()=>void finish()}><Check size={16}/>تبدیل و استفاده</button></>:<><button type="button" className={secondary} onClick={onClose}>انصراف</button><button type="button" className={primary} disabled={busy||!selectedUrl} onClick={()=>{onSelect(selected);onClose();}}><Check size={16}/>استفاده از تصویر</button></>}
+      {source?<><button type="button" className={secondary} disabled={busy} onClick={backToLibrary}>بازگشت به کتابخانه</button><button type="button" className={secondary} disabled={busy} onClick={()=>void finish(true,false)}><Library size={16}/>فقط افزودن به کتابخانه</button><button type="button" className={secondary} disabled={busy} onClick={()=>void finish(true,true)}><Library size={16}/>ذخیره در کتابخانه و استفاده</button><button type="button" className={primary} disabled={busy} onClick={()=>void finish(false,true)}><Check size={16}/>فقط استفاده در مقاله</button></>:<><button type="button" className={secondary} onClick={onClose}>انصراف</button><button type="button" className={primary} disabled={busy||!selectedUrl} onClick={()=>{onSelect(selected);onClose();}}><Check size={16}/>استفاده از تصویر</button></>}
     </footer>
   </dialog>;
 }
@@ -142,12 +145,14 @@ export function MediaField({library,value,onChange,label,ratio}:{library:MediaLi
   const [open,setOpen]=useState(false);
   const [manual,setManual]=useState(false);
   const url=library.resolve(value);
-  const asset=library.assets.find(a=>a.ref===value);
-  return <div className="space-y-2 rounded-xl border border-white/10 p-3">
+  const asset=library.lookup(value);
+  const listed=library.assets.some(a=>a.ref===value);
+  return <div className="min-w-0 space-y-2 rounded-xl border border-white/10 p-3">
     <p className="text-sm font-medium">{label}</p>
-    {url&&<img src={url} alt="" className={ratio==='1:1'?'h-20 w-20 rounded-full object-cover':'max-h-56 w-full rounded-lg object-contain'} loading="lazy"/>}
+    {url&&<div className={ratio==='1:1'?'h-20 w-20 overflow-hidden rounded-full bg-[#181818]':'h-48 w-full overflow-hidden rounded-lg bg-[#181818] sm:h-56'}><img src={url} alt="" className="block h-full w-full object-cover" loading="lazy"/></div>}
     {value&&<p className="break-all text-xs text-neutral-400" dir="ltr">{asset?.name||value}{asset?' · '+fileSize(asset.bytes):''}</p>}
-    <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setOpen(true)}><ImageIcon size={15}/>کتابخانه / وارد کردن تصویر</button>{value&&<button type="button" className={secondary} onClick={()=>onChange('')}>حذف انتخاب</button>}<button type="button" className="px-2 text-xs text-neutral-400 hover:text-white" onClick={()=>setManual(m=>!m)}>{manual?'بستن مسیر دستی':'مسیر دستی'}</button></div>
+    {asset&&<p className="text-xs text-neutral-400">{listed?'در کتابخانه':'فقط در مقاله / خارج از کتابخانه'}</p>}
+    <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setOpen(true)}><ImageIcon size={15}/>کتابخانه / وارد کردن تصویر</button>{value&&<button type="button" className={secondary} onClick={()=>onChange('')}>حذف انتخاب</button>}{asset&&<button type="button" className={secondary} onClick={()=>{if(!listed||window.confirm('از کتابخانه حذف شود؟ تصویر مقاله حفظ می‌شود.'))library.setReusable(value,!listed);}}>{listed?<Trash2 size={15}/>:<Library size={15}/>} {listed?'حذف از کتابخانه':'افزودن به کتابخانه'}</button>}<button type="button" className="px-2 text-xs text-neutral-400 hover:text-white" onClick={()=>setManual(m=>!m)}>{manual?'بستن مسیر دستی':'مسیر دستی'}</button></div>
     {manual&&<input className={control} aria-label="مسیر تصویر محلی" dir="ltr" placeholder="/assets/images/…" maxLength={2048} value={value.startsWith('media:')?'':value} onChange={e=>onChange(e.target.value)}/>}
     {open&&<MediaPicker library={library} value={value} onSelect={onChange} defaultRatio={ratio} onClose={()=>setOpen(false)}/>}
   </div>;

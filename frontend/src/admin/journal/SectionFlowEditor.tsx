@@ -52,7 +52,7 @@ export function SectionFlowEditor({blocks,onChange,locale,choices,library}:{bloc
     {blocks.map((block,index)=>{
       const spec=kinds.find(k=>k.kind===block.kind)!;
       const Icon=spec.Icon,open=expanded===block.id;
-      const summary=block.kind==='image'?(block.caption||block.alt||library.assets.find(a=>a.ref===block.src)?.name||block.src):blockText(block);
+      const summary=block.kind==='image'?(block.caption||block.alt||library.lookup(block.src)?.name||block.src):blockText(block);
       return <div key={block.id} className="space-y-2">
         <div className={'overflow-hidden rounded-xl border bg-[#222] '+(open?'border-[#fff083]/45':'border-white/10')}>
           <div className="flex items-center gap-2 p-2 sm:p-3">
@@ -68,7 +68,7 @@ export function SectionFlowEditor({blocks,onChange,locale,choices,library}:{bloc
           {open&&<div className="space-y-4 border-t border-white/10 p-3 sm:p-4">
             {block.kind==='paragraph'&&<RichParagraphEditor runs={block.runs} dir={dir} choices={choices} onChange={runs=>update({...block,runs})}/>}
             {block.kind==='image'&&<>
-              <MediaField library={library} value={block.src} onChange={src=>update({...block,src})} label="تصویر درون متن" ratio="original"/>
+              <MediaField library={library} value={block.src} onChange={src=>update({...block,src})} label="تصویر درون متن" ratio="16:9"/>
               <Field label="متن جایگزین تصویر"><input className={control} dir={dir} maxLength={300} value={block.alt} onChange={e=>update({...block,alt:e.target.value})}/></Field>
               <Field label="شرح تصویر"><input className={control} dir={dir} maxLength={500} value={block.caption} onChange={e=>update({...block,caption:e.target.value})}/></Field>
             </>}

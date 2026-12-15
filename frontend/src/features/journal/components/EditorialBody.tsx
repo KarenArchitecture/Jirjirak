@@ -23,7 +23,7 @@ export function EditorialBody({ blocks, preview, isFa = false }: { blocks: BodyB
     switch(block.kind) {
       case 'paragraph': return <p key={block.id} className="mb-6 whitespace-pre-wrap break-words leading-relaxed text-neutral-700"><InlineContent runs={block.runs} preview={preview}/></p>;
       case 'image': return imageSource(block.src) ? <figure key={block.id} className="my-9 overflow-hidden rounded-2xl border border-neutral-200 bg-white shadow-sm">
-        <img src={imageSource(block.src)} alt={block.alt} loading="lazy" decoding="async" className="h-auto w-full object-contain"/>
+        <div className="aspect-video w-full overflow-hidden bg-neutral-100"><img src={imageSource(block.src)} alt={block.alt} loading="lazy" decoding="async" className="block h-full w-full object-cover object-center"/></div>
         {block.caption && <figcaption className="px-4 py-3 text-center text-sm text-neutral-600">{block.caption}</figcaption>}
       </figure> : preview ? <p key={block.id} className="my-6 rounded-xl border border-dashed border-neutral-300 p-5 text-sm text-neutral-500">{isFa?'تصویر انتخاب نشده':'Image not selected'}</p> : null;
       case 'quote': return block.text.trim() ? <figure key={block.id} className="my-10 p-6 sm:p-8 rounded-2xl border-s-4 border-[#8f6b00] bg-white border-t border-b border-r border-neutral-200/80 text-neutral-800 relative overflow-hidden shadow-md">
