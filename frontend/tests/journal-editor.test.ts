@@ -200,3 +200,40 @@ test('ordered preview renders a photo after a list and a second callout', async 
   assert.ok(html.indexOf('List title')<html.indexOf('Photo caption'));
   assert.ok(html.indexOf('Photo caption')<html.indexOf('Tip title'));
 });
+
+test('crop geometry respects aspect ratio, positioning and no upscaling', async()=>{
+  const {cropGeometry}=await import('../src/admin/journal/mediaGeometry');
+  const settings={ratio:'16:9' as const,zoom:1,x:50,y:50,maxSide:1920};
+  const wide=cropGeometry(4000,3000,settings);
+  assert.equal(wide.width,4000);assert.equal(wide.height,2250);assert.equal(wide.y,375);
+  assert.equal(wide.outWidth,1920);assert.equal(wide.outHeight,1080);
+  const square=cropGeometry(4000,3000,{...settings,ratio:'1:1',zoom:2,x:100,y:0,maxSide:512});
+  assert.equal(square.width,1500);assert.equal(square.height,1500);assert.equal(square.x,2500);assert.equal(square.y,0);
+  assert.equal(square.outWidth,512);assert.equal(square.outHeight,512);
+  const small=cropGeometry(320,240,{...settings,ratio:'original'});
+  assert.equal(small.outWidth,320);assert.equal(small.outHeight,240);
+  assert.throws(()=>cropGeometry(0,240,settings));
+});
+
+test('temporary media IDs resolve only through the editor library, with no public blob fallback',async()=>{
+  const {previewImage,localImage}=await import('../src/features/journal/editorialBody');
+  const {sectionHasContent,editorialChecks}=await import('../src/admin/journal/articleDemo');
+  const media='media:example';
+  const url='blob:http://localhost:14001/12345678-1234-1234-1234-123456789abc';
+  const resolve=(ref:string)=>ref===media?url:localImage(ref);
+  const t=blankTranslation();t.cover=media;t.coverAlt='Cover';t.authorAvatar=media;
+  t.sections=[{...blankSection(),flow:[{id:'image',kind:'image',src:media,alt:'Alt',caption:'Caption'}]}];
+  assert.equal(sectionHasContent(t.sections[0]),false);
+  assert.equal(sectionHasContent(t.sections[0],resolve),true);
+  assert.equal(toPreviewArticle(t,'demo').image,'');
+  const article=toPreviewArticle(t,'demo',resolve);
+  assert.equal(article.image,url);assert.equal(article.author.avatar,url);
+  assert.equal(article.contentEn.sections[0].bodyBlocks?.[0].kind,'image');
+  assert.equal((article.contentEn.sections[0].bodyBlocks?.[0] as {src:string}).src,url);
+  assert.equal(t.cover,media);assert.equal(editorialChecks(t,'en',resolve).find(c=>c.label==='تصویر شاخص و متن جایگزین')?.ok,true);
+  assert.equal(localImage(url),'');
+  assert.equal(previewImage(url,'http://localhost:14001'),url);
+  assert.equal(previewImage(url,'http://localhost:3001'),'');
+  assert.equal(previewImage('blob:http://localhost:14001/not-a-uuid','http://localhost:14001'),'');
+  assert.equal(previewImage('data:image/svg+xml,bad','http://localhost:14001'),'');
+});
