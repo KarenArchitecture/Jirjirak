@@ -1,28 +1,43 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useParams, Link, type LinkProps } from 'react-router-dom';
 import { useGlobalStore } from '../stores/globalStore';
-import { useTranslation } from '../i18n/translations';
-import { JOURNAL_ARTICLES } from '../features/journal/data/journalData';
+import { JournalCallout, JournalBulletList } from '../features/journal/components/JournalSectionExtras';
+import { EditorialBody } from '../features/journal/components/EditorialBody';
+import { JOURNAL_ARTICLES, type JournalArticle } from '../features/journal/data/journalData';
 
 export default function JournalDetail() {
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
   const { currentLang } = useGlobalStore();
   const isFa = currentLang === 'FA';
-  const t = useTranslation()(currentLang);
 
   // Find active article
   const article = useMemo(() => {
     return JOURNAL_ARTICLES.find((a) => a.slug === slug) || JOURNAL_ARTICLES[0];
   }, [slug]);
 
+  return <JournalArticleView article={article} isFa={isFa} />;
+}
+
+type PreviewFields = { coverAlt: string; dateIso: string; authorBio: string; authorBadge: string };
+
+function PreviewLink({ children, className }: LinkProps) {
+  return <span className={className} aria-disabled="true">{children}</span>;
+}
+
+export function JournalArticleView({ article, isFa, preview }: {
+  article: JournalArticle;
+  isFa: boolean;
+  preview?: PreviewFields;
+}) {
+  const articleRef = useRef<HTMLElement>(null);
+  const NavigationLink = preview ? PreviewLink : Link;
   // Index and Next/Prev
   const articleIndex = useMemo(() => {
     return JOURNAL_ARTICLES.findIndex((a) => a.slug === article.slug);
   }, [article.slug]);
 
-  const prevArticle = articleIndex > 0 ? JOURNAL_ARTICLES[articleIndex - 1] : JOURNAL_ARTICLES[JOURNAL_ARTICLES.length - 1];
-  const nextArticle = articleIndex < JOURNAL_ARTICLES.length - 1 ? JOURNAL_ARTICLES[articleIndex + 1] : JOURNAL_ARTICLES[0];
+  const prevArticle = articleIndex < 0 ? JOURNAL_ARTICLES[0] : articleIndex > 0 ? JOURNAL_ARTICLES[articleIndex - 1] : JOURNAL_ARTICLES[JOURNAL_ARTICLES.length - 1];
+  const nextArticle = articleIndex < 0 ? JOURNAL_ARTICLES[1] : articleIndex < JOURNAL_ARTICLES.length - 1 ? JOURNAL_ARTICLES[articleIndex + 1] : JOURNAL_ARTICLES[0];
 
   // Reading Progress State
   const [scrollProgress, setScrollProgress] = useState(0);
@@ -35,45 +50,46 @@ export default function JournalDetail() {
 
   // Calculate reading progress & active heading
   useEffect(() => {
-    let ticking = false;
+    let frame: number | null = null;
     const handleScroll = () => {
-      if (!ticking) {
-        requestAnimationFrame(() => {
-          const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-          if (totalHeight > 0) {
-            const currentProgress = (window.scrollY / totalHeight) * 100;
-            setScrollProgress(Math.min(100, Math.max(0, currentProgress)));
-          }
+      if (frame === null) {
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          const rect = preview ? articleRef.current?.getBoundingClientRect() : undefined;
+          const totalHeight = (rect ? rect.height : document.documentElement.scrollHeight) - window.innerHeight;
+          const currentProgress = totalHeight > 0 ? ((rect ? -rect.top : window.scrollY) / totalHeight) * 100 : 0;
+          setScrollProgress(Math.min(100, Math.max(0, currentProgress)));
 
           // Check headings
-          const headingElements = article.headings.map((h) => document.getElementById(h.id)).filter(Boolean);
+          const headingElements = article.headings.map((h) => ({ id: h.id, el: document.getElementById(h.id) }));
           for (let i = headingElements.length - 1; i >= 0; i--) {
-            const el = headingElements[i];
+            const { id, el } = headingElements[i];
             if (el) {
               const rect = el.getBoundingClientRect();
               if (rect.top <= 180) {
-                setActiveHeadingId(article.headings[i].id);
-                ticking = false;
+                setActiveHeadingId(id);
                 return;
               }
             }
           }
-          if (headingElements.length > 0 && window.scrollY < 250) {
+          if (preview || (headingElements.length > 0 && window.scrollY < 250)) {
             setActiveHeadingId('');
           }
-          ticking = false;
         });
-        ticking = true;
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [article]);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [article, preview]);
 
   // Copy link handler
   const handleCopyLink = () => {
+    if (preview) return;
     navigator.clipboard.writeText(window.location.href);
     setCopiedLink(true);
     setTimeout(() => setCopiedLink(false), 2500);
@@ -98,11 +114,13 @@ export default function JournalDetail() {
       : 'text-base sm:text-lg leading-relaxed sm:leading-8';
 
   return (
-    <article className="min-h-screen w-full bg-brand-dark text-brand-light transition-colors duration-700">
+    <article ref={articleRef} dir={preview ? (isFa ? 'rtl' : 'ltr') : undefined}
+      lang={preview ? (isFa ? 'fa' : 'en') : undefined}
+      className="min-h-screen w-full bg-brand-dark text-brand-light transition-colors duration-700">
       
       {/* 1. Viewport Top Reading Progress Bar */}
       <div 
-        className="fixed top-0 left-0 right-0 h-1 z-50 pointer-events-none bg-black/40"
+        className={`${preview ? "sticky top-16" : "fixed top-0 left-0 right-0"} h-1 z-50 pointer-events-none bg-black/40`}
         aria-hidden="true"
       >
         <div 
@@ -122,19 +140,19 @@ export default function JournalDetail() {
             <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-b border-white/10">
               {/* Breadcrumb */}
               <div className="flex items-center gap-2.5 text-xs font-mono">
-                <Link 
+                <NavigationLink 
                   to="/" 
                   className="text-neutral-400 hover:text-white transition-colors hover:underline"
                 >
                   {isFa ? 'صفحه اصلی' : 'Home'}
-                </Link>
+                </NavigationLink>
                 <span className="opacity-30">/</span>
-                <Link 
+                <NavigationLink 
                   to="/journal" 
                   className="text-neutral-400 hover:text-white transition-colors hover:underline"
                 >
                   {isFa ? 'دفترچه تجربیات' : 'Journal'}
-                </Link>
+                </NavigationLink>
                 <span className="opacity-30">/</span>
                 <span className="px-2.5 py-0.5 rounded font-bold uppercase tracking-wider bg-white/10 text-brand-yellow border border-white/10">
                   {categoryLabel}
@@ -210,7 +228,8 @@ export default function JournalDetail() {
 
                 {/* Copy Share Link */}
                 <button
-                  onClick={handleCopyLink}
+                  disabled={!!preview}
+                    onClick={handleCopyLink}
                   className="relative px-3.5 py-1.5 rounded-full text-xs font-mono font-semibold border flex items-center gap-1.5 transition-all cursor-pointer bg-brand-surface/70 border-white/10 text-neutral-200 hover:border-brand-yellow/60 hover:text-brand-yellow"
                   title="Copy share link"
                 >
@@ -231,7 +250,7 @@ export default function JournalDetail() {
                 {categoryLabel}
               </span>
               <span>•</span>
-              <time dateTime="2026-10-12">{date}</time>
+              <time dateTime={preview?.dateIso || (preview ? undefined : "2026-10-12")}>{date}</time>
               <span>•</span>
               <span>{readTime}</span>
             </div>
@@ -265,6 +284,7 @@ export default function JournalDetail() {
               {/* Vintage Audio Player Preview Capsule */}
               <div className="flex items-center gap-3 px-4 py-2 rounded-full border bg-brand-surface border-white/10 shadow-lg">
                 <button
+                  disabled={!!preview}
                   onClick={() => setIsPlayingAudio(!isPlayingAudio)}
                   className={`w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer ${
                     isPlayingAudio
@@ -296,7 +316,7 @@ export default function JournalDetail() {
           <div className="max-w-5xl mx-auto rounded-3xl overflow-hidden border border-white/15 shadow-2xl bg-neutral-900 aspect-[16/9] sm:aspect-[21/9] relative">
             <img
               src={article.image}
-              alt={title}
+              alt={preview ? preview.coverAlt : title}
               loading="eager"
               decoding="async"
               className="w-full h-full object-cover object-center"
@@ -401,7 +421,7 @@ export default function JournalDetail() {
                     </h2>
                   )}
 
-                  {section.paragraphs.map((para, pIdx) => (
+                  {section.bodyBlocks ? <EditorialBody blocks={section.bodyBlocks} preview={!!preview} isFa={isFa}/> : section.paragraphs.map((para, pIdx) => (
                     <p 
                       key={pIdx} 
                       className="mb-6 leading-relaxed text-neutral-700"
@@ -411,7 +431,7 @@ export default function JournalDetail() {
                   ))}
 
                   {/* Pull Quote on Light Slab */}
-                  {section.quote && (
+                  {!section.bodyBlocks && section.quote && (
                     <figure className="my-10 p-6 sm:p-8 rounded-2xl border-s-4 border-[#8f6b00] bg-white border-t border-b border-r border-neutral-200/80 text-neutral-800 relative overflow-hidden shadow-md">
                       <blockquote className="text-lg sm:text-xl font-serif italic mb-3 leading-relaxed text-neutral-900">
                         “{section.quote.text}”
@@ -422,34 +442,11 @@ export default function JournalDetail() {
                     </figure>
                   )}
 
-                  {/* Insight Callout Box on Light Slab */}
-                  {section.callout && (
-                    <div className="my-8 p-6 rounded-2xl border border-amber-200 bg-amber-50/70 text-amber-950 flex items-start gap-4 shadow-sm">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-[#8f6b00] text-white font-bold">
-                        💡
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-bold uppercase tracking-wider mb-1 text-[#8f6b00]">
-                          {section.callout.title}
-                        </h4>
-                        <p className="text-sm leading-relaxed text-neutral-800">
-                          {section.callout.text}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                  {/* Typed editorial callout */}
+                  {!section.bodyBlocks && section.callout && <JournalCallout callout={section.callout} isFa={isFa} />}
 
-                  {/* Bullet Points */}
-                  {section.bulletPoints && (
-                    <ul className="my-8 space-y-3 ps-2">
-                      {section.bulletPoints.map((bp, bIdx) => (
-                        <li key={bIdx} className="flex items-start gap-3">
-                          <span className="w-2 h-2 mt-2.5 rounded-full shrink-0 bg-[#8f6b00]" />
-                          <span className="text-neutral-700">{bp}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {/* Optional list heading and introduction */}
+                  {!section.bodyBlocks && <JournalBulletList items={section.bulletPoints} title={section.bulletTitle} intro={section.bulletIntro} />}
                 </section>
               ))}
 
@@ -470,6 +467,7 @@ export default function JournalDetail() {
                 {/* Social Share Buttons */}
                 <div className="flex items-center gap-2">
                   <button
+                    disabled={!!preview}
                     onClick={handleCopyLink}
                     className="px-3 py-1.5 rounded-full text-xs font-mono border border-neutral-300 bg-white text-neutral-800 hover:bg-neutral-100 transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
@@ -481,7 +479,7 @@ export default function JournalDetail() {
                   </button>
 
                   <a
-                    href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(window.location.href)}`}
+                    href={preview ? undefined : `https://twitter.com/intent/tweet?text=${encodeURIComponent(title)}&url=${encodeURIComponent(window.location.href)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-8 h-8 rounded-full border border-neutral-300 bg-white text-neutral-700 hover:text-black hover:border-black flex items-center justify-center text-xs transition-colors shadow-sm"
@@ -491,7 +489,7 @@ export default function JournalDetail() {
                   </a>
 
                   <a
-                    href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`}
+                    href={preview ? undefined : `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(window.location.href)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="w-8 h-8 rounded-full border border-neutral-300 bg-white text-neutral-700 hover:text-black hover:border-black flex items-center justify-center text-xs transition-colors shadow-sm"
@@ -518,11 +516,11 @@ export default function JournalDetail() {
                       <div className="text-xs font-mono text-neutral-500">{authorRole}</div>
                     </div>
                     <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-neutral-100 text-[#8f6b00] border border-neutral-200 font-semibold">
-                      {isFa ? 'هم‌بنیان‌گذار جیرجیرک' : 'Jirjirak Co-Founder'}
+                      {preview ? preview.authorBadge : (isFa ? 'هم‌بنیان‌گذار جیرجیرک' : 'Jirjirak Co-Founder')}
                     </span>
                   </div>
                   <p className="text-sm leading-relaxed text-neutral-600">
-                    {isFa 
+                    {preview ? preview.authorBio : isFa 
                       ? 'علاقه‌مند به کاوش در مرزهای مشترک هنر و تکنولوژی، معماری نرم‌افزارهای پایدار و خلق تجارب تعاملی که فراتر از ابزارهای معمولی حس برانگیزند.' 
                       : 'Exploring the intersection of tactile design, durable engineering, and software that makes people feel alive.'
                     }
@@ -542,19 +540,19 @@ export default function JournalDetail() {
         <div className="max-w-[1440px] mx-auto">
           <div className="flex items-center justify-between mb-8">
             <h3 className="text-xs font-mono uppercase tracking-widest text-brand-gray">
-              {isFa ? 'ادامه مطالعه در مجله' : 'Continue Reading'}
+              {preview ? (isFa ? 'نمونه پیشنهاد مطالعه' : 'Sample reading recommendations') : (isFa ? 'ادامه مطالعه در مجله' : 'Continue Reading')}
             </h3>
-            <Link 
+            <NavigationLink 
               to="/journal" 
               className="text-xs font-mono font-semibold text-brand-yellow hover:underline transition-colors"
             >
               {isFa ? '← بازگشت به تمام یادداشت‌ها' : '← Back to all notes'}
-            </Link>
+            </NavigationLink>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {/* Prev Article */}
-            <Link
+            <NavigationLink
               to={`/journal/${prevArticle.slug}`}
               className="group p-6 rounded-2xl border border-white/10 bg-brand-surface/40 hover:border-brand-yellow/50 hover:bg-brand-surface transition-all flex items-center gap-5 shadow-lg"
             >
@@ -573,10 +571,10 @@ export default function JournalDetail() {
                   {isFa ? prevArticle.titleFa : prevArticle.titleEn}
                 </h4>
               </div>
-            </Link>
+            </NavigationLink>
 
             {/* Next Article */}
-            <Link
+            <NavigationLink
               to={`/journal/${nextArticle.slug}`}
               className="group p-6 rounded-2xl border border-white/10 bg-brand-surface/40 hover:border-brand-yellow/50 hover:bg-brand-surface transition-all flex items-center gap-5 shadow-lg"
             >
@@ -595,7 +593,7 @@ export default function JournalDetail() {
                 decoding="async"
                 className="w-20 h-20 rounded-xl object-cover shrink-0 border border-white/10 group-hover:scale-105 transition-transform"
               />
-            </Link>
+            </NavigationLink>
           </div>
         </div>
       </footer>

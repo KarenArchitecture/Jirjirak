@@ -22,6 +22,8 @@ export interface JournalArticle extends JournalSummary {
         text: string;
       };
       bulletPoints?: string[];
+      bulletTitle?: string;
+      bulletIntro?: string;
     }[];
   };
   contentFa: {
@@ -40,6 +42,8 @@ export interface JournalArticle extends JournalSummary {
         text: string;
       };
       bulletPoints?: string[];
+      bulletTitle?: string;
+      bulletIntro?: string;
     }[];
   };
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, FolderKanban, Inbox, Tags } from 'lucide-react';
+import { ChevronDown, FolderKanban, Inbox, Tags, BookOpen } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 const groups = [
@@ -8,6 +8,7 @@ const groups = [
     label: 'مدیریت محتوا',
     items: [
       { id: 'projects', label: 'پروژه‌ها (پورتفولیو)', Icon: FolderKanban },
+      { id: 'journal', label: 'مقالات (ژورنال)', Icon: BookOpen },
       { id: 'categories', label: 'دسته‌های خدمات', Icon: Tags },
     ],
   },

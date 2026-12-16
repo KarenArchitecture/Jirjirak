@@ -1,3 +1,5 @@
+import type { BodyBlock } from '../editorialBody';
+
 export interface JournalArticle {
   id: string;
   slug: string;
@@ -34,6 +36,7 @@ export interface JournalArticle {
       headingId?: string;
       heading?: string;
       paragraphs: string[];
+      bodyBlocks?: BodyBlock[];
       quote?: {
         text: string;
         citation: string;
@@ -44,6 +47,8 @@ export interface JournalArticle {
         text: string;
       };
       bulletPoints?: string[];
+      bulletTitle?: string;
+      bulletIntro?: string;
     }[];
   };
   contentFa: {
@@ -52,6 +57,7 @@ export interface JournalArticle {
       headingId?: string;
       heading?: string;
       paragraphs: string[];
+      bodyBlocks?: BodyBlock[];
       quote?: {
         text: string;
         citation: string;
@@ -62,6 +68,8 @@ export interface JournalArticle {
         text: string;
       };
       bulletPoints?: string[];
+      bulletTitle?: string;
+      bulletIntro?: string;
     }[];
   };
 }

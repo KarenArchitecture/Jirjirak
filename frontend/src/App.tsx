@@ -19,6 +19,7 @@ import Journal from './pages/Journal';
 import JournalDetail from './pages/JournalDetail';
 import DepartmentDetail from './pages/DepartmentDetail';
 import AdminPanel from './admin/AdminPanel';
+import ArticlePreviewPage from './admin/journal/ArticlePreviewPage';
 
 const queryClient = new QueryClient({defaultOptions:{queries:{refetchOnWindowFocus:false,staleTime:1000*60*5}}});
 function NativeScrollSetup(){
@@ -34,6 +35,7 @@ function NativeScrollSetup(){
 }
 function RouteError(){return <div className="flex min-h-screen flex-col items-center justify-center bg-[#1c1c1c] p-6 text-center text-white"><h2 className="mb-4 text-2xl font-bold text-[#fff083]">Something went wrong</h2><p className="mb-6 text-neutral-400">Return to Jirjirak Home</p><Link to="/" className="rounded-full bg-[#fff083] px-6 py-2.5 font-semibold text-[#222]">Back to Home</Link></div>}
 const router=createBrowserRouter([
+ {path:'/admin/journal-preview',element:<ArticlePreviewPage/>,errorElement:<RouteError/>},
  {path:'/admin/*',element:<AdminPanel/>,errorElement:<RouteError/>},
  {path:'/',element:<MainLayout/>,errorElement:<RouteError/>,children:[
   {index:true,element:<Home/>},{path:'home',element:<Home/>},{path:'about',element:<About/>},{path:'services',element:<Services/>},
