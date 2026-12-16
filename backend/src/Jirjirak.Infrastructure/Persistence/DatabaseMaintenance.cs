@@ -15,7 +15,7 @@ internal sealed class DatabaseMaintenance(AppDbContext db) : IDatabaseMaintenanc
         command.CommandText = "SELECT pg_advisory_xact_lock(14291801)";
         await command.ExecuteNonQueryAsync(cancellationToken);
 
-        foreach (var script in new[] { "Portfolio", "Intake" })
+        foreach (var script in new[] { "Portfolio", "Intake", "Journal" })
         {
             var resource = $"Jirjirak.Schema.{script}.sql";
             await using var stream = typeof(DatabaseMaintenance).Assembly.GetManifestResourceStream(resource)

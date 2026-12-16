@@ -28,5 +28,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Persistence/Schema/Portfolio.sql" LogicalName="Jirjirak.Schema.Portfolio.sql" />
     <EmbeddedResource Include="Persistence/Schema/Intake.sql" LogicalName="Jirjirak.Schema.Intake.sql" />
+    <EmbeddedResource Include="Persistence/Schema/Journal.sql" LogicalName="Jirjirak.Schema.Journal.sql" />
   </ItemGroup>
 </Project>
