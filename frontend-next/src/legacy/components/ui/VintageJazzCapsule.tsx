@@ -37,7 +37,7 @@ export function VintageJazzCapsule() {
   });
 
   useEffect(() => {
-    return scrollYProgress.on('change', (latest) => {
+    const unsubscribe = scrollYProgress.on('change', (latest) => {
       const scrolledPastTop = latest > 0.012;
 
       if (scrolledPastTop) {
@@ -51,16 +51,28 @@ export function VintageJazzCapsule() {
         }
 
         hideTimeoutRef.current = setTimeout(() => {
+          hideTimeoutRef.current = null;
           isVisibleRef.current = false;
           setIsVisible(false);
         }, 1300);
       } else {
+        if (hideTimeoutRef.current !== null) {
+          clearTimeout(hideTimeoutRef.current);
+          hideTimeoutRef.current = null;
+        }
         if (isVisibleRef.current) {
           isVisibleRef.current = false;
           setIsVisible(false);
         }
       }
     });
+    return () => {
+      unsubscribe();
+      if (hideTimeoutRef.current !== null) {
+        clearTimeout(hideTimeoutRef.current);
+        hideTimeoutRef.current = null;
+      }
+    };
   }, [scrollYProgress]);
 
   const scrollToTop = () => {
@@ -76,7 +88,7 @@ export function VintageJazzCapsule() {
   const shouldRender = isVisible || isHovered;
 
   return (
-    <div className="fixed bottom-4 left-3 sm:bottom-6 sm:left-4 lg:bottom-10 lg:left-8 rtl:left-auto rtl:right-3 rtl:sm:right-4 rtl:lg:right-8 z-[60] pointer-events-none will-change-transform">
+    <div className="fixed bottom-4 left-3 sm:bottom-6 sm:left-4 lg:bottom-10 lg:left-8 rtl:left-auto rtl:right-3 rtl:sm:right-4 rtl:lg:right-8 z-[60] pointer-events-none">
       <AnimatePresence mode="wait">
         {shouldRender && (
           <motion.div

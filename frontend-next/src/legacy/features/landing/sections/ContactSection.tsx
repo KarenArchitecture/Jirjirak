@@ -40,7 +40,9 @@ export function ContactSection({
   const containerRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
-  const { currentLang, isNight: storeIsNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+
+  const storeIsNight = useGlobalStore((state) => state.isNight);
   const isNight = inverted ? !storeIsNight : storeIsNight;
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';

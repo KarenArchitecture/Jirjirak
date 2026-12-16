@@ -29,14 +29,21 @@ export const ArchitecturalClouds: React.FC = () => {
   const cloudsRef = useRef<(HTMLDivElement | null)[]>([]);
 
   useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
     let isVisible = true;
-    const activeTweens: gsap.core.Tween[] = [];
+    let disposed = false;
+    // Keep one live tween per cloud. Recursive drifts must not retain completed
+    // animations in a growing array or in a long-lived GSAP context.
+    const activeTweens = new Map<HTMLDivElement, gsap.core.Tween>();
+    const clouds = cloudsRef.current.slice(0, cloudCount).filter((cloud): cloud is HTMLDivElement => cloud !== null);
+    const canAnimate = () => isVisible && !document.hidden;
 
-    const ctx = gsap.context(() => {
+    {
       const isMobile = window.innerWidth < 768;
 
       // Clean positioning and well-spaced initial coordinates
-      cloudsRef.current.forEach((cloud, i) => {
+      clouds.forEach((cloud, i) => {
         if (!cloud) return;
 
         // Controlled subtle scale variation
@@ -66,7 +73,7 @@ export const ArchitecturalClouds: React.FC = () => {
         const maxDuration = isMobile ? 48 : 54;
 
         const drift = () => {
-          if (!isVisible) return;
+          if (disposed) return;
           const deltaX = gsap.utils.random(260, 420);
           const deltaY = gsap.utils.random(-8, 10);
           const duration = gsap.utils.random(minDuration, maxDuration);
@@ -76,7 +83,10 @@ export const ArchitecturalClouds: React.FC = () => {
             y: `+=${deltaY}`,
             duration,
             ease: 'sine.inOut',
+            paused: !canAnimate(),
             onComplete: () => {
+              if (disposed) return;
+              activeTweens.delete(cloud);
               const curX = gsap.getProperty(cloud, 'x') as number;
               // Reset with ample distance when passing screen right edge
               if (curX > window.innerWidth + 120) {
@@ -93,33 +103,44 @@ export const ArchitecturalClouds: React.FC = () => {
               drift();
             },
           });
-          activeTweens.push(tw);
+          activeTweens.set(cloud, tw);
         };
 
         drift();
       });
-    }, containerRef);
+    }
 
+    const syncPlayback = () => {
+      if (disposed) return;
+      const playing = canAnimate();
+      container.dataset.cloudsPaused = String(!playing);
+      activeTweens.forEach(tween => {
+        if (playing) tween.resume();
+        else tween.pause();
+      });
+    };
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisible = entry.isIntersecting;
-        if (!isVisible) {
-          activeTweens.forEach((t) => t.pause());
-        } else {
-          activeTweens.forEach((t) => t.resume());
-        }
+        syncPlayback();
       },
       { threshold: 0.05 }
     );
 
-    if (containerRef.current) {
-      observer.observe(containerRef.current);
-    }
+    observer.observe(container);
+
+    document.addEventListener('visibilitychange', syncPlayback);
+    syncPlayback();
 
     return () => {
+      disposed = true;
       observer.disconnect();
-      activeTweens.forEach((t) => t.kill());
-      ctx.revert();
+      document.removeEventListener('visibilitychange', syncPlayback);
+      delete container.dataset.cloudsPaused;
+      activeTweens.forEach(tween => tween.kill());
+      activeTweens.clear();
+      // These cloud wrappers have no authored inline transform or opacity.
+      gsap.set(clouds, { clearProps: 'transform,opacity' });
     };
   }, [cloudCount]);
 
@@ -133,6 +154,7 @@ export const ArchitecturalClouds: React.FC = () => {
         <div
           key={`contour-cloud-${i}`}
           ref={(el) => { cloudsRef.current[i] = el; }}
+          data-architectural-cloud
           className="absolute top-0 left-0 will-change-transform"
         >
           <ContourCloudSvg index={i} />

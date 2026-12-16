@@ -21,5 +21,5 @@ export async function generateMetadata({params}:Props):Promise<Metadata>{
 }
 export default async function Page({params}:Props){
  const {locale,article}=await resolve(params);
- return <><JsonLd nodes={articleSchema(locale,article)}/><JournalDetail key={article.slug} slug={article.slug}/></>;
+ return <><JsonLd nodes={articleSchema(locale,article)}/><JournalDetail key={article.slug} article={article}/></>;
 }

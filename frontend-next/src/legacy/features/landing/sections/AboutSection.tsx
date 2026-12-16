@@ -13,7 +13,9 @@ interface AboutSectionProps {
 export function AboutSection({ variant = 'landing' }: AboutSectionProps) {
   const containerRef = useRef<HTMLElement>(null);
   const textRef = useRef<HTMLDivElement>(null);
-  const { currentLang, isNight, landingLayoutMode } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
+  const landingLayoutMode = useGlobalStore((state) => state.landingLayoutMode);
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';
   const [isPhotoLoaded, setIsPhotoLoaded] = useState(false);
@@ -170,6 +172,8 @@ export function AboutSection({ variant = 'landing' }: AboutSectionProps) {
                 <img
                   src="/assets/images/team/founders-thumb.webp"
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className={`absolute inset-0 w-full h-full object-cover object-center filter blur-md transition-opacity duration-700 ${
                     isPhotoLoaded ? 'opacity-0' : 'opacity-100'
                   }`}
@@ -179,6 +183,8 @@ export function AboutSection({ variant = 'landing' }: AboutSectionProps) {
                 <img
                   src="/assets/images/team/founders-opt.webp"
                   alt="Jirjirak Studio Founders"
+                  loading="lazy"
+                  decoding="async"
                   onLoad={() => setIsPhotoLoaded(true)}
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement;

@@ -1,5 +1,6 @@
-import React from 'react';
-import { motion } from 'motion/react';
+import React, { useEffect, useRef } from 'react';
+import { animate, motion, useMotionValue } from 'motion/react';
+import { observeAnimationVisibility } from '../../../../hooks/observeAnimationVisibility';
 
 export interface StoryIconProps {
   isNight: boolean;
@@ -45,6 +46,22 @@ export const STORY_ICONS_CATALOG: StoryIconMeta[] = [
 // (قفسه سه طبقه کتابخانه بزرگ با نردبان طلایی متمایل به راست و رنگ‌های تیره Shade)
 // ============================================================================
 export function RollingLadderStoryIcon({ isNight, isFa }: StoryIconProps) {
+  const iconRef = useRef<HTMLDivElement>(null);
+  const ladderX = useMotionValue(0);
+  useEffect(() => {
+    const element = iconRef.current;
+    if (!element) return;
+    let playback: ReturnType<typeof animate> | undefined;
+    const disconnect = observeAnimationVisibility(element, active => {
+      if (active) {
+        if (playback) playback.play();
+        else playback = animate(ladderX, [0, 24, 24, 0, 0], {
+          repeat: Infinity, duration: 6.5, ease: 'easeInOut',
+        });
+      } else playback?.pause();
+    });
+    return () => { disconnect(); playback?.stop(); };
+  }, [ladderX]);
   // Gleaming Bright Gold Ladder that pops boldly against dark shaded volumes
   const activeGold = isNight ? '#FFF083' : '#8f6b00';
   const woodDark = isNight ? '#140f0c' : '#c9b197';
@@ -61,6 +78,7 @@ export function RollingLadderStoryIcon({ isNight, isFa }: StoryIconProps) {
 
   return (
     <div
+      ref={iconRef}
       className={`relative w-[76px] sm:w-[84px] h-[40px] sm:h-[44px] flex items-center justify-center ${
         isFa ? '' : 'scale-x-[-1]'
       }`}
@@ -172,10 +190,7 @@ export function RollingLadderStoryIcon({ isNight, isFa }: StoryIconProps) {
         {/* 🪜 THE ICONIC GOLDEN ROLLING LADDER */}
         {/* Tilted to the RIGHT (کج شده به سمت راست: بالا در x=11، پایین در x=16.5) */}
         {/* Bright Gleaming Gold: Pops brilliantly against the dark shaded background */}
-        <motion.g
-          animate={{ x: [0, 24, 24, 0, 0] }}
-          transition={{ repeat: Infinity, duration: 6.5, ease: 'easeInOut' }}
-        >
+        <motion.g style={{ x: ladderX }}>
           {/* Top Rail Brass Wheel Mounts */}
           <circle cx="11" cy="5.5" r="1.8" fill={activeGold} stroke="#111" strokeWidth="0.6" />
           <circle cx="18" cy="5.5" r="1.8" fill={activeGold} stroke="#111" strokeWidth="0.6" />
@@ -210,6 +225,24 @@ export function RollingLadderStoryIcon({ isNight, isFa }: StoryIconProps) {
 // MODEL 02: BROWSING THE STACKS (قفسه کتاب با رنگ‌های تیره Shade و بیرون آمدن کتاب)
 // ============================================================================
 export function BrowsingShelfStoryIcon({ isNight, isFa }: StoryIconProps) {
+  const iconRef = useRef<HTMLDivElement>(null);
+  const bookY = useMotionValue(0);
+  const bookScale = useMotionValue(1);
+  useEffect(() => {
+    const element = iconRef.current;
+    if (!element) return;
+    let playback: ReturnType<typeof animate>[] = [];
+    const disconnect = observeAnimationVisibility(element, active => {
+      if (active) {
+        if (playback.length) playback.forEach(animation => animation.play());
+        else playback = [
+          animate(bookY, [0, -7, -7, 0, 0], { repeat: Infinity, duration: 4.2, ease: 'easeInOut' }),
+          animate(bookScale, [1, 1.07, 1.07, 1, 1], { repeat: Infinity, duration: 4.2, ease: 'easeInOut' }),
+        ];
+      } else playback.forEach(animation => animation.pause());
+    });
+    return () => { disconnect(); playback.forEach(animation => animation.stop()); };
+  }, [bookY, bookScale]);
   const activeGold = isNight ? '#FFF083' : '#8f6b00';
   const woodDark = isNight ? '#140f0c' : '#c9b197';
   const metalStroke = isNight ? 'rgba(255,255,255,0.65)' : 'rgba(0,0,0,0.65)';
@@ -224,6 +257,7 @@ export function BrowsingShelfStoryIcon({ isNight, isFa }: StoryIconProps) {
 
   return (
     <div
+      ref={iconRef}
       className={`relative w-[76px] sm:w-[84px] h-[40px] sm:h-[44px] flex items-center justify-center ${
         isFa ? '' : 'scale-x-[-1]'
       }`}
@@ -262,14 +296,7 @@ export function BrowsingShelfStoryIcon({ isNight, isFa }: StoryIconProps) {
         <line x1="19.5" y1="23" x2="24.5" y2="23" stroke={activeGold} strokeWidth="0.5" opacity="0.7" />
 
         {/* 📖 THE BROWSING BOOK (Smoothly slides out of shelf as if selected by reader) */}
-        <motion.g
-          animate={{
-            y: [0, -7, -7, 0, 0],
-            scale: [1, 1.07, 1.07, 1, 1],
-          }}
-          transition={{ repeat: Infinity, duration: 4.2, ease: 'easeInOut' }}
-          style={{ transformOrigin: '28px 40px' }}
-        >
+        <motion.g style={{ y: bookY, scale: bookScale, transformOrigin: '28px 40px' }}>
           {/* Subtle golden halo around selected volume */}
           <rect
             x="25.2"

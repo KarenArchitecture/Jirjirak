@@ -4,7 +4,7 @@ import { Link } from '../navigation';
 import { useLenis } from 'lenis/react';
 import { useGlobalStore } from '../stores/globalStore';
 import { useTranslation } from '../i18n/translations';
-import { JOURNAL_ARTICLES } from '../features/journal/data/journalData';
+import { JOURNAL_SUMMARIES } from '../features/journal/data/journalSummaries';
 
 export default function Journal() {
   const { currentLang, isNight } = useGlobalStore();
@@ -39,7 +39,7 @@ export default function Journal() {
   ], []);
 
   const filteredArticles = useMemo(() => {
-    return JOURNAL_ARTICLES.filter((article) => {
+    return JOURNAL_SUMMARIES.filter((article) => {
       const matchesCategory = activeCategory === 'ALL' || article.category === activeCategory;
       if (!matchesCategory) return false;
 
@@ -54,7 +54,7 @@ export default function Journal() {
 
   // Featured article is the first article or one with featured: true
   const featuredArticle = useMemo(() => {
-    return JOURNAL_ARTICLES.find((a) => a.featured) || JOURNAL_ARTICLES[0];
+    return JOURNAL_SUMMARIES.find((a) => a.featured) || JOURNAL_SUMMARIES[0];
   }, []);
 
   return (
@@ -170,7 +170,7 @@ export default function Journal() {
                 </button>
               ) : (
                 <span className="hidden sm:inline-block text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full bg-white/10 text-neutral-400 shrink-0 select-none">
-                  {isFa ? `${JOURNAL_ARTICLES.length} یادداشت` : `${JOURNAL_ARTICLES.length} Notes`}
+                  {isFa ? `${JOURNAL_SUMMARIES.length} یادداشت` : `${JOURNAL_SUMMARIES.length} Notes`}
                 </span>
               )}
             </div>
@@ -227,8 +227,8 @@ export default function Journal() {
               {categories.map((cat) => {
                 const label = isFa ? cat.labelFa : cat.labelEn;
                 const count = cat.key === 'ALL' 
-                  ? JOURNAL_ARTICLES.length 
-                  : JOURNAL_ARTICLES.filter((a) => a.category === cat.key).length;
+                  ? JOURNAL_SUMMARIES.length 
+                  : JOURNAL_SUMMARIES.filter((a) => a.category === cat.key).length;
                 const isActive = activeCategory === cat.key;
 
                 return (

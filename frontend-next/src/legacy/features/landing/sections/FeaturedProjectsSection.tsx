@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
+import { useRestartableTimeout } from '../../../hooks/useRestartableTimeout';
 import { useNavigate } from '../../../navigation';
 import { motion, AnimatePresence, type Variants } from 'motion/react';
 import { Folder, Layers } from 'lucide-react';
@@ -595,7 +596,10 @@ export interface FeaturedProjectsSectionProps {
 
 export function FeaturedProjectsSection({ stepBadge, initialProjects = null, allowDemoProjects = false }: FeaturedProjectsSectionProps = {}) {
   const navigate = useNavigate();
-  const { isNight, currentLang, landingLayoutMode, filterModelId } = useGlobalStore();
+  const isNight = useGlobalStore((state) => state.isNight);
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const landingLayoutMode = useGlobalStore((state) => state.landingLayoutMode);
+  const filterModelId = useGlobalStore((state) => state.filterModelId);
   const t = useTranslation()(currentLang);
   const isFa = currentLang === 'FA';
 
@@ -615,6 +619,7 @@ export function FeaturedProjectsSection({ stepBadge, initialProjects = null, all
   const hasDragged = useRef(false);
   const dragDistance = useRef(0);
   const touchStartX = useRef(0);
+  const { schedule: scheduleDragReset, cancel: cancelDragReset } = useRestartableTimeout();
 
   const stopMomentum = useCallback(() => {
     if (momentumRaf.current) {
@@ -626,6 +631,7 @@ export function FeaturedProjectsSection({ stepBadge, initialProjects = null, all
   const handleFiltersMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!filtersScrollRef.current) return;
     stopMomentum();
+    cancelDragReset();
     setIsMouseDown(true);
     hasDragged.current = false;
     dragDistance.current = 0;
@@ -675,13 +681,14 @@ export function FeaturedProjectsSection({ stepBadge, initialProjects = null, all
       momentumRaf.current = requestAnimationFrame(glide);
     }
 
-    setTimeout(() => {
+    scheduleDragReset(() => {
       hasDragged.current = false;
     }, 60);
   };
 
   const handleFiltersTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     stopMomentum();
+    cancelDragReset();
     hasDragged.current = false;
     if (e.touches.length > 0) {
       touchStartX.current = e.touches[0].clientX;
@@ -698,7 +705,7 @@ export function FeaturedProjectsSection({ stepBadge, initialProjects = null, all
   };
 
   const handleFiltersTouchEnd = () => {
-    setTimeout(() => {
+    scheduleDragReset(() => {
       hasDragged.current = false;
     }, 60);
   };

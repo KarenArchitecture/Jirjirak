@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
+import { useRestartableTimeout } from '../../../../hooks/useRestartableTimeout';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   DepartmentCategory,
@@ -223,16 +224,8 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   const [selectedDept, setSelectedDept] = useState<DepartmentCategory>('leadership');
   const [hoveredCardId, setHoveredCardId] = useState<string | null>(null);
 
-  // Preload all team portraits once so switching department tabs never blinks or flashes
-  useEffect(() => {
-    ALL_TEAM_MEMBERS.forEach((member) => {
-      const candidates = getCandidateUrls(member.image, true);
-      if (candidates[0]) {
-        const img = new Image();
-        img.src = candidates[0];
-      }
-    });
-  }, []);
+  // Only portraits for the mounted department are requested by the browser.
+  // Do not eagerly probe every team member's image on initial page load.
 
   // Horizontal click+drag and touch+drag scroller with kinetic momentum physics (matching Landing Work filter)
   const filtersScrollRef = useRef<HTMLDivElement>(null);
@@ -244,6 +237,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   const hasDragged = useRef(false);
   const dragDistance = useRef(0);
   const touchStartX = useRef(0);
+  const { schedule: scheduleDragReset, cancel: cancelDragReset } = useRestartableTimeout();
 
   const stopMomentum = useCallback(() => {
     if (momentumRaf.current) {
@@ -255,6 +249,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   const handleFiltersMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!filtersScrollRef.current) return;
     stopMomentum();
+    cancelDragReset();
     setIsMouseDown(true);
     hasDragged.current = false;
     dragDistance.current = 0;
@@ -302,13 +297,14 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
       momentumRaf.current = requestAnimationFrame(glide);
     }
 
-    setTimeout(() => {
+    scheduleDragReset(() => {
       hasDragged.current = false;
     }, 60);
   };
 
   const handleFiltersTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
     stopMomentum();
+    cancelDragReset();
     hasDragged.current = false;
     if (e.touches.length > 0) {
       touchStartX.current = e.touches[0].clientX;
@@ -325,7 +321,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
   };
 
   const handleFiltersTouchEnd = () => {
-    setTimeout(() => {
+    scheduleDragReset(() => {
       hasDragged.current = false;
     }, 60);
   };
@@ -501,7 +497,7 @@ export function StudioTeamAtelier({ isNight, isFa }: Props) {
                     <img
                       src={resolvedSrc}
                       alt={isFa ? member.nameFa : member.nameEn}
-                      loading="eager"
+                      loading="lazy"
                       decoding="async"
                       onError={(e) => {
                         const target = e.currentTarget;

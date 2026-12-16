@@ -281,7 +281,7 @@ button:disabled,
   }
 }
 
-/* GPU-Composited Firefly Drift Keyframes (0% CPU, runs exclusively on compositor thread) */
+/* Transform/opacity firefly drift; compositor promotion is browser-dependent. */
 @keyframes fireflyFloatA {
   0% {
     transform: translate3d(0, 0, 0) scale(0.65);
@@ -358,4 +358,13 @@ button:disabled,
   }
 }
 
-[data-fireflies-paused='true'] [data-hero-firefly] { animation-play-state: paused !important; }
+/* Release explicit compositing hints when decorative movement is paused.
+   The browser still decides whether a layer should actually be retained. */
+[data-fireflies-paused='true'] [data-hero-firefly] {
+  animation-play-state: paused !important;
+  will-change: auto !important;
+}
+
+[data-clouds-paused='true'] [data-architectural-cloud] {
+  will-change: auto !important;
+}

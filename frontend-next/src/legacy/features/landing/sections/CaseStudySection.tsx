@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { useGlobalStore } from '../../../stores/globalStore';
 import { useTranslation } from '../../../i18n/translations';
 import { useModalDismiss } from '../../../hooks/useModalDismiss';
+import { useRestartableTimeout } from '../../../hooks/useRestartableTimeout';
 
 // High-fidelity image assets for Toyooran showcase (Optimized WebP)
 const HERO_RENDER = '/assets/images/projects/toyooran_hero_render_1791202411845.webp';
@@ -355,7 +356,8 @@ export interface CaseStudySectionProps {
 }
 
 export function CaseStudySection({ stepBadge }: CaseStudySectionProps = {}) {
-  const { currentLang, isNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
   const isFa = currentLang === 'FA';
   const t = useTranslation()(currentLang);
 
@@ -372,6 +374,7 @@ export function CaseStudySection({ stepBadge }: CaseStudySectionProps = {}) {
   );
   // Share toast status
   const [showShareToast, setShowShareToast] = useState(false);
+  const { schedule: scheduleShareHide } = useRestartableTimeout();
 
   // Active gallery hover index for 3D perspective animations
   const [hoveredCardIndex, setHoveredCardIndex] = useState<number | null>(null);
@@ -405,7 +408,7 @@ export function CaseStudySection({ stepBadge }: CaseStudySectionProps = {}) {
     if (navigator.clipboard) {
       navigator.clipboard.writeText(url);
       setShowShareToast(true);
-      setTimeout(() => setShowShareToast(false), 2400);
+      scheduleShareHide(() => setShowShareToast(false), 2400);
     }
   };
 
