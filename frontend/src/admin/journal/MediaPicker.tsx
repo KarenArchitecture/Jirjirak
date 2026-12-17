@@ -141,6 +141,21 @@ export function MediaPicker({library,value,onSelect,defaultRatio,onClose}:Props)
     </footer>
   </dialog>;
 }
+function MediaFieldPreview({url,portrait}:{url:string;portrait:boolean}){
+  const [failed,setFailed]=useState(false);
+  const image=useRef<HTMLImageElement>(null);
+  useEffect(()=>{
+    const el=image.current;
+    if(el?.complete&&el.naturalWidth===0)setFailed(true);
+  },[]);
+  return <>
+    <div className={portrait?'h-20 w-20 overflow-hidden rounded-full bg-[#181818]':'h-48 w-full overflow-hidden rounded-lg bg-[#181818] sm:h-56'}>
+      {failed?<div className="flex h-full w-full items-center justify-center text-neutral-500"><ImageIcon size={28}/></div>:<img ref={image} src={url} alt="" className="block h-full w-full object-cover" loading="lazy" onError={()=>setFailed(true)}/>}
+    </div>
+    {failed&&<p role="status" className="text-xs text-amber-200">فایل تصویر یافت نشد یا قابل نمایش نیست. لطفاً تصویر موجود دیگری انتخاب یا وارد کنید.</p>}
+  </>;
+}
+
 export function MediaField({library,value,onChange,label,ratio}:{library:MediaLibrary;value:string;onChange:(value:string)=>void;label:string;ratio:CropRatio}){
   const [open,setOpen]=useState(false);
   const [manual,setManual]=useState(false);
@@ -149,7 +164,7 @@ export function MediaField({library,value,onChange,label,ratio}:{library:MediaLi
   const listed=library.assets.some(a=>a.ref===value);
   return <div className="min-w-0 space-y-2 rounded-xl border border-white/10 p-3">
     <p className="text-sm font-medium">{label}</p>
-    {url&&<div className={ratio==='1:1'?'h-20 w-20 overflow-hidden rounded-full bg-[#181818]':'h-48 w-full overflow-hidden rounded-lg bg-[#181818] sm:h-56'}><img src={url} alt="" className="block h-full w-full object-cover" loading="lazy"/></div>}
+    {url?<MediaFieldPreview key={url} url={url} portrait={ratio==='1:1'}/>:value?<p role="status" className="text-xs text-amber-200">تصویر انتخاب‌شده در این نشست در دسترس نیست. لطفاً آن را دوباره انتخاب کنید.</p>:null}
     {value&&<p className="break-all text-xs text-neutral-400" dir="ltr">{asset?.name||value}{asset?' · '+fileSize(asset.bytes):''}</p>}
     {asset&&<p className="text-xs text-neutral-400">{listed?'در کتابخانه':'فقط در مقاله / خارج از کتابخانه'}</p>}
     <div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setOpen(true)}><ImageIcon size={15}/>کتابخانه / وارد کردن تصویر</button>{value&&<button type="button" className={secondary} onClick={()=>onChange('')}>حذف انتخاب</button>}{asset&&<button type="button" className={secondary} onClick={()=>{if(!listed||window.confirm('از کتابخانه حذف شود؟ تصویر مقاله حفظ می‌شود.'))library.setReusable(value,!listed);}}>{listed?<Trash2 size={15}/>:<Library size={15}/>} {listed?'حذف از کتابخانه':'افزودن به کتابخانه'}</button>}<button type="button" className="px-2 text-xs text-neutral-400 hover:text-white" onClick={()=>setManual(m=>!m)}>{manual?'بستن مسیر دستی':'مسیر دستی'}</button></div>

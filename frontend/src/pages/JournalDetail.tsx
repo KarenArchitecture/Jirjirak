@@ -1,3 +1,4 @@
+import { AuthorAvatar } from '../features/journal/components/AuthorAvatar';
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, Link, type LinkProps } from 'react-router-dom';
 import { useGlobalStore } from '../stores/globalStore';
@@ -266,13 +267,7 @@ export function JournalArticleView({ article, isFa, preview }: {
             {/* Author Badge & Audio Narration Capsule */}
             <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 pt-6 border-t border-white/10">
               <div className="flex items-center gap-3">
-                <img
-                  src={article.author.avatar}
-                  alt={authorName}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-12 h-12 rounded-full object-cover border-2 border-white/20 shadow-md"
-                />
+                <AuthorAvatar src={article.author.avatar} name={authorName} className="w-12 h-12 rounded-full object-cover border-2 border-white/20 shadow-md"/>
                 <div className="text-start">
                   <div className="text-sm font-bold text-white">{authorName}</div>
                   <div className="text-xs text-brand-gray">{authorRole}</div>
@@ -502,13 +497,7 @@ export function JournalArticleView({ article, isFa, preview }: {
 
               {/* Author Bio Card */}
               <div className="my-12 p-8 rounded-3xl border border-neutral-200 bg-white flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-start shadow-lg">
-                <img
-                  src={article.author.avatar}
-                  alt={authorName}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-20 h-20 rounded-full object-cover border-2 border-neutral-200 shrink-0 shadow-sm"
-                />
+                <AuthorAvatar src={article.author.avatar} name={authorName} className="w-20 h-20 rounded-full object-cover border-2 border-neutral-200 shrink-0 shadow-sm"/>
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2 mb-2">
                     <div>

@@ -1,4 +1,5 @@
 "use client";
+import { AuthorAvatar } from '../features/journal/components/AuthorAvatar';
 import { useState, useMemo, useEffect } from 'react';
 import { Link } from '../navigation';
 import { useLenis } from 'lenis/react';
@@ -331,13 +332,7 @@ export default function Journal() {
                     {/* Author & CTA */}
                     <div className="pt-6 border-t border-neutral-100 flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <img
-                          src={featuredArticle.author.avatar}
-                          alt={isFa ? featuredArticle.author.nameFa : featuredArticle.author.nameEn}
-                          loading="lazy"
-                          decoding="async"
-                          className="w-10 h-10 rounded-full object-cover border border-neutral-200"
-                        />
+                        <AuthorAvatar src={featuredArticle.author.avatar} name={isFa ? featuredArticle.author.nameFa : featuredArticle.author.nameEn} className="w-10 h-10 rounded-full object-cover border border-neutral-200"/>
                         <div>
                           <div className="text-sm font-bold text-neutral-900">
                             {isFa ? featuredArticle.author.nameFa : featuredArticle.author.nameEn}
@@ -457,13 +452,7 @@ export default function Journal() {
                       {/* Footer Author Bar */}
                       <div className="px-6 sm:px-8 py-4 border-t border-neutral-100 flex items-center justify-between">
                         <div className="flex items-center gap-2.5">
-                          <img
-                            src={article.author.avatar}
-                            alt={authorName}
-                            loading="lazy"
-                            decoding="async"
-                            className="w-7 h-7 rounded-full object-cover border border-neutral-200"
-                          />
+                          <AuthorAvatar src={article.author.avatar} name={authorName} className="w-7 h-7 rounded-full object-cover border border-neutral-200"/>
                           <span className="text-xs font-medium text-neutral-700">{authorName}</span>
                         </div>
 
