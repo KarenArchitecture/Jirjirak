@@ -1,21 +1,23 @@
+import { AuthorAvatar } from '../../journal/components/AuthorAvatar';
 import { useRef, useEffect, useState } from 'react';
 import { Link } from '../../../navigation';
 import { gsap } from '../../../animations/gsap';
 import { useGlobalStore } from '../../../stores/globalStore';
 import { useTranslation } from '../../../i18n/translations';
-import { JOURNAL_ARTICLES } from '../../journal/data/journalData';
+import { JOURNAL_SUMMARIES } from '../../journal/data/journalSummaries';
 
 export function JournalSection() {
   const containerRef = useRef<HTMLElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const { currentLang, isNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
   const isFa = currentLang === 'FA';
   const t = useTranslation()(currentLang);
   const [activeCategory, setActiveCategory] = useState('ALL');
 
   const filteredArticles = activeCategory === 'ALL'
-    ? JOURNAL_ARTICLES
-    : JOURNAL_ARTICLES.filter((art) => art.category === activeCategory);
+    ? JOURNAL_SUMMARIES
+    : JOURNAL_SUMMARIES.filter((art) => art.category === activeCategory);
 
   useEffect(() => {
     if (!listRef.current) return;
@@ -153,13 +155,7 @@ export function JournalSection() {
 
                     <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-brand-gray tracking-wide">
                       <div className="flex items-center gap-1.5">
-                        <img 
-                          src={article.author.avatar} 
-                          alt={authorName} 
-                          loading="lazy"
-                          decoding="async"
-                          className="w-4 h-4 rounded-full object-cover border border-white/20" 
-                        />
+                        <AuthorAvatar src={article.author.avatar} name={authorName} className="w-4 h-4 rounded-full object-cover border border-white/20"/>
                         <span className={isNight ? 'text-neutral-700' : 'text-neutral-300'}>{authorName}</span>
                       </div>
                       <span className="w-1 h-1 bg-neutral-500 rounded-full"></span>

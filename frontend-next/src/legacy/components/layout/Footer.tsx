@@ -4,7 +4,8 @@ import { useTranslation } from '../../i18n/translations';
 import { AnimatedJirjirakLogo } from '../ui/AnimatedJirjirakLogo';
 
 export function Footer() {
-  const { currentLang, isNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const isNight = useGlobalStore((state) => state.isNight);
   const t = useTranslation()(currentLang);
 
   return (

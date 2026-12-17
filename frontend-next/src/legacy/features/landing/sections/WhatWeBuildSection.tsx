@@ -165,7 +165,8 @@ export function WhatWeBuildSection({
   inverted = false,
 }: WhatWeBuildSectionProps = {}) {
   const containerRef = useRef<HTMLElement>(null);
-  const { currentLang, isNight: storeIsNight } = useGlobalStore();
+  const currentLang = useGlobalStore((state) => state.currentLang);
+  const storeIsNight = useGlobalStore((state) => state.isNight);
   const isNight = inverted ? !storeIsNight : storeIsNight;
   const isFa = currentLang === 'FA';
   const navigate = useNavigate();

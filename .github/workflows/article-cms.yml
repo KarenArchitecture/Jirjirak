@@ -1,0 +1,44 @@
+name: Article CMS foundation
+
+on:
+  push:
+    branches: [feature/article-cms]
+  pull_request:
+    branches: [master]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/article-cms.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  article-cms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      API_PORT: 14002
+      CMS_TEST_API_URL: http://127.0.0.1:14002
+      CMS_DISPOSABLE_TEST_DB: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Start disposable API and PostgreSQL
+        run: docker compose up -d --build db api
+      - name: Wait for API and schema initialization
+        run: curl --fail --silent --show-error --retry 40 --retry-all-errors --retry-delay 3 --max-time 6 http://127.0.0.1:14002/api/health
+      - name: Verify article CMS contract
+        run: node --test backend/tests/article-cms.test.mjs
+      - name: Verify schema initialization remains idempotent
+        run: |
+          docker compose restart api
+          curl --fail --silent --show-error --retry 40 --retry-all-errors --retry-delay 3 --max-time 6 http://127.0.0.1:14002/api/health
+          node --test backend/tests/article-cms.test.mjs
+      - name: Service logs on failure
+        if: failure()
+        run: docker compose logs --no-color --tail=150 db api
+      - name: Remove disposable CI stack
+        if: always()
+        run: docker compose down -v

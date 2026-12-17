@@ -1,32 +1,79 @@
 "use client";
-import { useState, useEffect, useMemo } from 'react';
+import { AuthorAvatar } from '../features/journal/components/AuthorAvatar';
+import { useState, useEffect, useSyncExternalStore, useRef } from 'react';
 import { Link } from '../navigation';
 import { useGlobalStore } from '../stores/globalStore';
+import { JournalCallout, JournalBulletList } from '../features/journal/components/JournalSectionExtras';
 import { useTranslation } from '../i18n/translations';
-import { JOURNAL_ARTICLES } from '../features/journal/data/journalData';
+import type { JournalArticle } from '../features/journal/data/journalData';
+import { JOURNAL_SUMMARIES } from '../features/journal/data/journalSummaries';
+import { useRestartableTimeout } from '../hooks/useRestartableTimeout';
 
-export default function JournalDetail({ slug }: { slug: string }) {
-  const { currentLang } = useGlobalStore();
+// A per-article store keeps high-frequency progress updates local to the two
+// progress indicators instead of re-rendering the entire article and sidebar.
+function createReadingProgress() {
+  let value = 0;
+  const listeners = new Set<() => void>();
+  return {
+    getSnapshot: () => value,
+    getServerSnapshot: () => 0,
+    subscribe: (listener: () => void) => {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+    set: (next: number) => {
+      if (value === next) return;
+      value = next;
+      listeners.forEach(listener => listener());
+    },
+  };
+}
+type ReadingProgress = ReturnType<typeof createReadingProgress>;
+
+function TopReadingProgress({ progress }: { progress: ReadingProgress }) {
+  const scrollProgress = useSyncExternalStore(progress.subscribe, progress.getSnapshot, progress.getServerSnapshot);
+  return (
+    <div className="fixed top-0 left-0 right-0 h-1 z-50 pointer-events-none bg-black/40" aria-hidden="true">
+      <div
+        className="h-full transition-all duration-150 ease-out bg-gradient-to-r from-brand-yellow to-amber-400 shadow-[0_0_10px_rgba(255,240,131,0.8)]"
+        style={{ width: `${scrollProgress}%` }}
+      />
+    </div>
+  );
+}
+
+function SidebarReadingProgress({ progress, isFa }: { progress: ReadingProgress; isFa: boolean }) {
+  const scrollProgress = useSyncExternalStore(progress.subscribe, progress.getSnapshot, progress.getServerSnapshot);
+  return (
+    <div className="mt-8 pt-6 border-t border-neutral-100">
+      <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 mb-2">
+        <span>{isFa ? 'پیشرفت مطالعه' : 'Progress'}</span>
+        <span className="font-bold text-neutral-800">{Math.round(scrollProgress)}%</span>
+      </div>
+      <div className="w-full h-1.5 rounded-full bg-neutral-200 overflow-hidden">
+        <div className="h-full bg-[#8f6b00]" style={{ width: `${scrollProgress}%` }} />
+      </div>
+    </div>
+  );
+}
+
+export default function JournalDetail({ article }: { article: JournalArticle }) {
+  const slug = article.slug;
+  const currentLang = useGlobalStore(state => state.currentLang);
   const isFa = currentLang === 'FA';
   const t = useTranslation()(currentLang);
 
-  // Find active article
-  const article = useMemo(() => {
-    return JOURNAL_ARTICLES.find((a) => a.slug === slug) || JOURNAL_ARTICLES[0];
-  }, [slug]);
-
-  // Index and Next/Prev
-  const articleIndex = useMemo(() => {
-    return JOURNAL_ARTICLES.findIndex((a) => a.slug === article.slug);
-  }, [article.slug]);
-
-  const prevArticle = articleIndex > 0 ? JOURNAL_ARTICLES[articleIndex - 1] : JOURNAL_ARTICLES[JOURNAL_ARTICLES.length - 1];
-  const nextArticle = articleIndex < JOURNAL_ARTICLES.length - 1 ? JOURNAL_ARTICLES[articleIndex + 1] : JOURNAL_ARTICLES[0];
+  // The server resolves the selected article; adjacent cards only need summaries.
+  const articleIndex = JOURNAL_SUMMARIES.findIndex(a => a.slug === slug);
+  const prevArticle = articleIndex > 0 ? JOURNAL_SUMMARIES[articleIndex - 1] : JOURNAL_SUMMARIES[JOURNAL_SUMMARIES.length - 1];
+  const nextArticle = articleIndex < JOURNAL_SUMMARIES.length - 1 ? JOURNAL_SUMMARIES[articleIndex + 1] : JOURNAL_SUMMARIES[0];
 
   // Reading Progress State
-  const [scrollProgress, setScrollProgress] = useState(0);
+  const [progress] = useState(createReadingProgress);
   const [activeHeadingId, setActiveHeadingId] = useState<string>('');
+  const activeHeadingRef = useRef('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const { schedule: scheduleCopyHide } = useRestartableTimeout();
   const [shareUrl, setShareUrl] = useState('');
   useEffect(() => { setShareUrl(window.location.href); }, [slug, currentLang]);
   const [isBookmarked, setIsBookmarked] = useState(false);
@@ -36,48 +83,57 @@ export default function JournalDetail({ slug }: { slug: string }) {
 
   // Calculate reading progress & active heading
   useEffect(() => {
-    let ticking = false;
+    let frame: number | null = null;
     const handleScroll = () => {
-      if (!ticking) {
-        requestAnimationFrame(() => {
+      if (frame === null) {
+        frame = requestAnimationFrame(() => {
+          frame = null;
+          const scrollY = window.scrollY;
           const totalHeight = document.documentElement.scrollHeight - window.innerHeight;
-          if (totalHeight > 0) {
-            const currentProgress = (window.scrollY / totalHeight) * 100;
-            setScrollProgress(Math.min(100, Math.max(0, currentProgress)));
-          }
+          const nextProgress = totalHeight > 0
+            ? Math.min(100, Math.max(0, (scrollY / totalHeight) * 100))
+            : 0;
 
-          // Check headings
-          const headingElements = article.headings.map((h) => document.getElementById(h.id)).filter(Boolean);
-          for (let i = headingElements.length - 1; i >= 0; i--) {
-            const el = headingElements[i];
-            if (el) {
-              const rect = el.getBoundingClientRect();
-              if (rect.top <= 180) {
-                setActiveHeadingId(article.headings[i].id);
-                ticking = false;
-                return;
-              }
+          // Read layout before notifying React subscribers. Look up headings
+          // from the end and stop as soon as the active heading is found.
+          let nextHeading = activeHeadingRef.current;
+          let found = false;
+          for (let i = article.headings.length - 1; i >= 0; i--) {
+            const heading = article.headings[i];
+            const el = document.getElementById(heading.id);
+            if (el && el.getBoundingClientRect().top <= 180) {
+              nextHeading = heading.id;
+              found = true;
+              break;
             }
           }
-          if (headingElements.length > 0 && window.scrollY < 250) {
-            setActiveHeadingId('');
+          if (!found && article.headings.length > 0 && scrollY < 250) {
+            nextHeading = '';
           }
-          ticking = false;
+          progress.set(nextProgress);
+          if (nextHeading !== activeHeadingRef.current) {
+            activeHeadingRef.current = nextHeading;
+            setActiveHeadingId(nextHeading);
+          }
         });
-        ticking = true;
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
+    window.addEventListener('resize', handleScroll, { passive: true });
     handleScroll();
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, [article]);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+      if (frame !== null) cancelAnimationFrame(frame);
+    };
+  }, [article, progress, fontSizeOffset, focusMode]);
 
   // Copy link handler
   const handleCopyLink = () => {
     navigator.clipboard.writeText(window.location.href);
     setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2500);
+    scheduleCopyHide(() => setCopiedLink(false), 2500);
   };
 
   // Content text in active language
@@ -102,15 +158,7 @@ export default function JournalDetail({ slug }: { slug: string }) {
     <article className="min-h-screen w-full bg-brand-dark text-brand-light transition-colors duration-700">
       
       {/* 1. Viewport Top Reading Progress Bar */}
-      <div 
-        className="fixed top-0 left-0 right-0 h-1 z-50 pointer-events-none bg-black/40"
-        aria-hidden="true"
-      >
-        <div 
-          className="h-full transition-all duration-150 ease-out bg-gradient-to-r from-brand-yellow to-amber-400 shadow-[0_0_10px_rgba(255,240,131,0.8)]"
-          style={{ width: `${scrollProgress}%` }}
-        />
-      </div>
+      <TopReadingProgress progress={progress} />
 
       {/* =========================================================================
           HERO & HEADER (Deep Cinematic Dark)
@@ -248,13 +296,7 @@ export default function JournalDetail({ slug }: { slug: string }) {
             {/* Author Badge & Audio Narration Capsule */}
             <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6 pt-6 border-t border-white/10">
               <div className="flex items-center gap-3">
-                <img
-                  src={article.author.avatar}
-                  alt={authorName}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-12 h-12 rounded-full object-cover border-2 border-white/20 shadow-md"
-                />
+                <AuthorAvatar src={article.author.avatar} name={authorName} className="w-12 h-12 rounded-full object-cover border-2 border-white/20 shadow-md"/>
                 <div className="text-start">
                   <div className="text-sm font-bold text-white">{authorName}</div>
                   <div className="text-xs text-brand-gray">{authorRole}</div>
@@ -363,18 +405,7 @@ export default function JournalDetail({ slug }: { slug: string }) {
                 </nav>
 
                 {/* Reading Status Pill */}
-                <div className="mt-8 pt-6 border-t border-neutral-100">
-                  <div className="flex items-center justify-between text-[11px] font-mono text-neutral-500 mb-2">
-                    <span>{isFa ? 'پیشرفت مطالعه' : 'Progress'}</span>
-                    <span className="font-bold text-neutral-800">{Math.round(scrollProgress)}%</span>
-                  </div>
-                  <div className="w-full h-1.5 rounded-full bg-neutral-200 overflow-hidden">
-                    <div 
-                      className="h-full bg-[#8f6b00]"
-                      style={{ width: `${scrollProgress}%` }}
-                    />
-                  </div>
-                </div>
+                <SidebarReadingProgress progress={progress} isFa={isFa} />
               </div>
             </aside>
           )}
@@ -423,34 +454,11 @@ export default function JournalDetail({ slug }: { slug: string }) {
                     </figure>
                   )}
 
-                  {/* Insight Callout Box on Light Slab */}
-                  {section.callout && (
-                    <div className="my-8 p-6 rounded-2xl border border-amber-200 bg-amber-50/70 text-amber-950 flex items-start gap-4 shadow-sm">
-                      <div className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 bg-[#8f6b00] text-white font-bold">
-                        💡
-                      </div>
-                      <div>
-                        <h4 className="text-sm font-bold uppercase tracking-wider mb-1 text-[#8f6b00]">
-                          {section.callout.title}
-                        </h4>
-                        <p className="text-sm leading-relaxed text-neutral-800">
-                          {section.callout.text}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                  {/* Typed editorial callout */}
+                  {section.callout && <JournalCallout callout={section.callout} isFa={isFa} />}
 
-                  {/* Bullet Points */}
-                  {section.bulletPoints && (
-                    <ul className="my-8 space-y-3 ps-2">
-                      {section.bulletPoints.map((bp, bIdx) => (
-                        <li key={bIdx} className="flex items-start gap-3">
-                          <span className="w-2 h-2 mt-2.5 rounded-full shrink-0 bg-[#8f6b00]" />
-                          <span className="text-neutral-700">{bp}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  {/* Optional list heading and introduction */}
+                  <JournalBulletList items={section.bulletPoints} title={section.bulletTitle} intro={section.bulletIntro} />
                 </section>
               ))}
 
@@ -505,13 +513,7 @@ export default function JournalDetail({ slug }: { slug: string }) {
 
               {/* Author Bio Card */}
               <div className="my-12 p-8 rounded-3xl border border-neutral-200 bg-white flex flex-col sm:flex-row items-center sm:items-start gap-6 text-center sm:text-start shadow-lg">
-                <img
-                  src={article.author.avatar}
-                  alt={authorName}
-                  loading="lazy"
-                  decoding="async"
-                  className="w-20 h-20 rounded-full object-cover border-2 border-neutral-200 shrink-0 shadow-sm"
-                />
+                <AuthorAvatar src={article.author.avatar} name={authorName} className="w-20 h-20 rounded-full object-cover border-2 border-neutral-200 shrink-0 shadow-sm"/>
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center justify-center sm:justify-between gap-2 mb-2">
                     <div>

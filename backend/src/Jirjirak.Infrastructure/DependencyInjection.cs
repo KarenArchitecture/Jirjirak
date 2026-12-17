@@ -1,4 +1,5 @@
 using Jirjirak.Application.Intake;
+using Jirjirak.Application.Journal;
 using Jirjirak.Application.Persistence;
 using Jirjirak.Application.Projects;
 using Jirjirak.Infrastructure.Persistence;
@@ -16,6 +17,7 @@ public static class DependencyInjection
         if(string.IsNullOrWhiteSpace(cs))throw new InvalidOperationException("ConnectionStrings__DefaultConnection is required.");
         services.AddDbContext<AppDbContext>(o=>o.UseNpgsql(cs));
         services.AddScoped<IIntakeRepository, IntakeRepository>();
+        services.AddScoped<IArticleRepository, ArticleRepository>();
         services.AddScoped<IDatabaseMaintenance, DatabaseMaintenance>();
         services.AddScoped<IProjectRepository,ProjectRepository>();
         services.AddScoped<IUnitOfWork,UnitOfWork>();

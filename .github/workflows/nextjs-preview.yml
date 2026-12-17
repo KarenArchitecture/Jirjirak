@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [master]
   push:
-    branches: [master]
+    branches: [master, feature/performance-audit]
 
 permissions:
   contents: read
@@ -12,8 +12,9 @@ permissions:
 jobs:
   preview:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
+      FRONTEND_PORT: 3000
       NEXT_ADMIN_PREVIEW_URL: http://127.0.0.1:3000/admin
     steps:
       - uses: actions/checkout@v4
@@ -34,9 +35,48 @@ jobs:
           ./frontend-next/scripts/check-preview.ps1
       - name: Test localized pages, SEO and routing
         run: node --test frontend-next/scripts/preview.test.mjs
+      - name: Record candidate initial payload
+        if: github.ref == 'refs/heads/feature/performance-audit'
+        run: |
+          mkdir -p "$RUNNER_TEMP/jirjirak-benchmark"
+          node frontend-next/scripts/measure-initial-js.mjs > "$RUNNER_TEMP/jirjirak-benchmark/candidate.jsonl"
+          cat "$RUNNER_TEMP/jirjirak-benchmark/candidate.jsonl"
       - name: Show service logs on failure
         if: failure()
         run: docker compose -f compose.yaml -f compose.next.yaml logs --no-color --tail=100
       - name: Stop the test stack
         if: always()
         run: docker compose -f compose.yaml -f compose.next.yaml down -v
+      - name: Checkout fixed baseline
+        if: github.ref == 'refs/heads/feature/performance-audit' && success()
+        uses: actions/checkout@v4
+        with:
+          ref: fbe07f5a21daf558e3e4ab938c07eeeca2b70b78
+          path: benchmark-baseline
+      - name: Measure baseline on fresh CI stack
+        if: github.ref == 'refs/heads/feature/performance-audit' && success()
+        run: |
+          cd benchmark-baseline
+          docker compose -f compose.yaml -f compose.next.yaml up -d --build db api frontend-next
+          curl --fail --silent --show-error --retry 40 --retry-all-errors --retry-delay 3 --max-time 6 http://127.0.0.1:3001/api/health
+          cd ..
+          node frontend-next/scripts/measure-initial-js.mjs > "$RUNNER_TEMP/jirjirak-benchmark/baseline.jsonl"
+          cat "$RUNNER_TEMP/jirjirak-benchmark/baseline.jsonl"
+      - name: Compare initial payloads
+        if: github.ref == 'refs/heads/feature/performance-audit' && success()
+        run: |
+          node frontend-next/scripts/compare-initial-js.mjs "$RUNNER_TEMP/jirjirak-benchmark/baseline.jsonl" "$RUNNER_TEMP/jirjirak-benchmark/candidate.jsonl" | tee "$RUNNER_TEMP/jirjirak-benchmark/comparison.txt"
+      - name: Upload payload measurements
+        if: always() && github.ref == 'refs/heads/feature/performance-audit'
+        uses: actions/upload-artifact@v4
+        with:
+          name: initial-payload-comparison
+          path: ${{ runner.temp }}/jirjirak-benchmark/
+          if-no-files-found: ignore
+      - name: Stop baseline CI stack
+        if: always() && github.ref == 'refs/heads/feature/performance-audit'
+        run: |
+          if [ -d benchmark-baseline ]; then
+            cd benchmark-baseline
+            docker compose -f compose.yaml -f compose.next.yaml down -v
+          fi
