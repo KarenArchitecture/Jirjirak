@@ -323,3 +323,18 @@ test('publication review blocks incomplete and duplicate slugs, not advisory SEO
   assert.ok(review.some(i=>!i.required&&!i.ok));
   assert.ok(publicationReview(t,'en','new',[{id:'other',translations:{en:t}}]).some(i=>i.required&&!i.ok));
 });
+
+test('author avatar renders selected source or initials for empty source without changing frame',async()=>{
+  const {createElement}=await import('react');
+  const {renderToStaticMarkup}=await import('react-dom/server');
+  const {AuthorAvatar}=await import('../src/features/journal/components/AuthorAvatar');
+  const html=renderToStaticMarkup(createElement(AuthorAvatar,{src:'',name:'Sina',className:'w-12 h-12 rounded-full'}));
+  assert.ok(html.includes('w-12 h-12 rounded-full'));
+  assert.ok(html.includes('<svg'));
+  assert.ok(html.includes('>S</text>'));
+  assert.ok(!html.includes('<img'));
+  const selected=renderToStaticMarkup(createElement(AuthorAvatar,{src:'/assets/images/team/sina.webp',name:'Sina'}));
+  assert.ok(selected.includes('src="/assets/images/team/sina.webp"'));
+  const temporary=renderToStaticMarkup(createElement(AuthorAvatar,{src:'blob:http://localhost:14001/12345678-1234-1234-1234-123456789abc',name:'Sina'}));
+  assert.ok(temporary.includes('src="blob:http://localhost:14001/'));
+});

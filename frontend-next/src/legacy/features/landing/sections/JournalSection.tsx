@@ -1,3 +1,4 @@
+import { AuthorAvatar } from '../../journal/components/AuthorAvatar';
 import { useRef, useEffect, useState } from 'react';
 import { Link } from '../../../navigation';
 import { gsap } from '../../../animations/gsap';
@@ -153,13 +154,7 @@ export function JournalSection() {
 
                     <div className="flex flex-wrap items-center gap-3 text-xs font-medium text-brand-gray tracking-wide">
                       <div className="flex items-center gap-1.5">
-                        <img 
-                          src={article.author.avatar} 
-                          alt={authorName} 
-                          loading="lazy"
-                          decoding="async"
-                          className="w-4 h-4 rounded-full object-cover border border-white/20" 
-                        />
+                        <AuthorAvatar src={article.author.avatar} name={authorName} className="w-4 h-4 rounded-full object-cover border border-white/20"/>
                         <span className={isNight ? 'text-neutral-700' : 'text-neutral-300'}>{authorName}</span>
                       </div>
                       <span className="w-1 h-1 bg-neutral-500 rounded-full"></span>
